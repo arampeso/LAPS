@@ -37,3 +37,51 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** `CLAUDE.md` auf die Projektbeschreibung und die Regel zur Commit-Dokumentation gekürzt. Web-App-Details, Tech-Stack, Sicherheits- und Code-Regeln sowie das bisherige Commit-Format sind entfallen. `docs/commits.md` auf das neue Format umgestellt.
 
 **Warum so:** Die Kürzung hat der Projektinhaber vorgenommen, ein näherer Grund wurde nicht genannt. Die neue Regel verlangt Einträge mit „Was“ und „Warum so“, die unten angefügt werden. Damit die Datei einheitlich bleibt, wurden auch die älteren Einträge umgestellt.
+
+## 2026-12-24: feat(backend): Anmeldung mit Benutzern und Firmen
+
+**Was:** FastAPI-Backend mit Anmeldung, Abmeldung und Abfrage des angemeldeten Benutzers. PostgreSQL speichert Firmen, Benutzer und Sitzungen. Benutzer werden mit `python -m app.create_user` angelegt. Erste Migration. Neue Abhängigkeiten: FastAPI und Uvicorn (Server), SQLAlchemy, psycopg und Alembic (Datenbank und Migrationen), pydantic-settings (Konfiguration), pwdlib mit Argon2 (Passwörter), dazu pytest, httpx, ruff und mypy für die Prüfung. Offen: Begrenzung der Anmeldeversuche vor dem Betrieb im Internet.
+
+**Warum so:** Das Dashboard darf nur nach Anmeldung erreichbar sein, und jeder Benutzer gehört zu einer Firma. Die Sitzung liegt in der Datenbank, der Browser erhält nur ein HttpOnly-Cookie. Eine Abmeldung wirkt so sofort, und die Firma kommt immer aus der Anmeldung. In der Datenbank steht nur der Hash des Sitzungsschlüssels. Alternativen: Asynchrone Datenbankzugriffe: für die wenigen kurzen Abfragen bisher unnötig.
+
+## 2026-12-24: feat(frontend): Leeres Dashboard mit Anmeldung und Navigation
+
+**Was:** Web-App mit Anmeldeseite, Navigation und den Seiten Team, Wissen und Einstellungen. Team und Wissen sind noch leer, die Einstellungen zeigen Firma und Benutzer. `docs/entwicklung.md` beschreibt Aufbau, Start und Tests. Neue Abhängigkeiten: React, React Router (Seiten), Figtree (Schrift), dazu Vite, TypeScript, oxlint, Vitest, jsdom und Testing Library für Entwicklung und Tests.
+
+**Warum so:** Das Dashboard soll leer starten und danach Schritt für Schritt wachsen, zuerst mit dem Marketing-Agenten. Die leeren Plätze in der Teamübersicht sind nicht beschriftet, weil keine Abteilung fest verdrahtet sein soll. Die Schrift wird mitgeliefert, damit der Browser keine fremden Server anspricht. Alternativen: Ein Knopf zum Anlegen von Agenten: weggelassen, weil er noch nichts tun könnte. Systemschriften statt Figtree: verworfen, weil die Seite dann je nach Gerät anders aussieht.
+
+## 2026-12-24: feat(betrieb): Start mit Docker und gemeinsames Image
+
+**Was:** `Dockerfile` baut Frontend und Backend in ein Image, `compose.yaml` startet es lokal mit PostgreSQL. Das Backend liefert dafür das gebaute Frontend aus. README und `docs/entwicklung.md` beschreiben Start und Betrieb. Neue Einstellung `LAPS_FRONTEND_DIR`. `compose.yaml` ist nur für den eigenen Rechner gedacht. Ein Hosting-Anbieter ist noch nicht gewählt.
+
+**Warum so:** Das Dashboard soll sich ohne Einrichtung von Python und Node.js starten und später online stellen lassen. Ein Image unter einer Adresse reicht für Frontend und API, das Anmelde-Cookie funktioniert ohne weitere Freigaben. Die Datenbank nutzt schon das Image mit pgvector, damit sie später nicht gewechselt werden muss. Alternativen: uv aus dem Image von ghcr.io kopieren: verworfen, weil der Download beim Testen scheiterte. uv wird stattdessen über pip installiert.
+
+## 2026-12-24: chore(projekt): main in den Dashboard-Branch übernehmen
+
+**Was:** Die gekürzte `CLAUDE.md` von `main` übernommen und die drei Einträge zum leeren Dashboard auf das neue Format umgestellt.
+
+**Warum so:** Das Format hatte sich auf `main` geändert, während das Dashboard entstand. Ein Merge erhält die schon veröffentlichten Commits des Branches.
+
+## 2026-12-24: feat(login): Anmeldung und Datenbank auf Supabase umstellen
+
+**Was:** Benutzer melden sich über Supabase Auth im Projekt LAPS2 an, Firmen und Profile liegen dort in der Datenbank. Der Server liefert unter `/api/me` Name und Firma. Die eigene Anmeldung mit SQLAlchemy, Alembic und pwdlib entfällt, neu ist `supabase-js` im Frontend.
+
+**Warum so:** Der Projektinhaber möchte Login und Datenbank über Supabase betreiben. Der Server reicht das Token des Benutzers weiter und braucht dadurch weder Datenbank-Passwort noch geheimen Schlüssel. Die Zugriffsregeln der Datenbank trennen die Firmen auch dann, wenn im Server ein Fehler steckt. Die Webseite meldet sich direkt bei Supabase an, damit dessen Begrenzung der Anmeldeversuche pro IP-Adresse greift.
+
+## 2026-12-24: feat(betrieb): Hosting auf Vercel vorbereiten
+
+**Was:** `vercel.json` stellt Webseite und Server gemeinsam unter einer Adresse bereit. `Dockerfile` und `compose.yaml` entfallen. README und `docs/entwicklung.md` beschreiben Aufbau, Start, Zugänge und Hosting.
+
+**Warum so:** Der Projektinhaber hat sich für Vercel entschieden. Vercel baut beide Teile selbst, und eine eigene Datenbank im Container ist mit Supabase nicht mehr nötig. Genutzt wird Vercel Services, weil Webseite und Server so ihre eigenen Abhängigkeiten behalten. Die Funktion ist bei Vercel noch in der Beta-Phase.
+
+## 2026-12-24: docs(betrieb): Veröffentlichung im Hobby-Tarif von Vercel beschreiben
+
+**Was:** `docs/entwicklung.md` erklärt, wer das Vercel-Projekt besitzen und Pull Requests übernehmen muss.
+
+**Warum so:** Vercel prüft im Hobby-Tarif bei privaten Repositorys den Autor des Commits. Bei einem Merge-Commit ist das die Person, die den Pull Request übernimmt.
+
+## 2026-12-24: docs(betrieb): Hinweis zu Vercel an öffentliches Repository anpassen
+
+**Was:** Der Abschnitt „Online stellen“ verlangt keinen Merge durch den Repository-Besitzer mehr.
+
+**Warum so:** Das Repository ist jetzt öffentlich. Die Prüfung des Commit-Autors im Hobby-Tarif von Vercel gilt nur für private Repositorys.
