@@ -1,11 +1,14 @@
+from itertools import chain
 from typing import Annotated, Any
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.config import settings
+from app.llm import ChatMessage, LLMError, is_configured, stream_answer
 
 # The interactive API docs stay off, because the app is reachable from the internet.
 app = FastAPI(title="LAPS", docs_url=None, redoc_url=None, openapi_url=None)
@@ -112,3 +115,30 @@ def update_company(company: Company, token: Token) -> Company:
     if not rows:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Diese Firma darfst du nicht ändern.")
     return Company.model_validate(rows[0])
+
+
+class ChatRequest(BaseModel):
+    messages: list[ChatMessage] = Field(min_length=1, max_length=11)
+
+
+@app.post("/api/chat", dependencies=[Depends(me)])
+def chat(request: ChatRequest) -> StreamingResponse:
+    if request.messages[-1].role != "user":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Es fehlt eine Frage.")
+    if not is_configured():
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Der Chat ist noch nicht eingerichtet."
+        )
+    answer = stream_answer(request.messages)
+    # Wait for the first piece, so a failing provider still leads to a proper error status.
+    try:
+        first = next(answer, "")
+    except LLMError as error:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY, "Das KI-Modell ist nicht erreichbar."
+        ) from error
+    return StreamingResponse(
+        chain([first], answer),
+        media_type="text/plain; charset=utf-8",
+        headers={"Cache-Control": "no-store"},
+    )

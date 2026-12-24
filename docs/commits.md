@@ -103,3 +103,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Die Seite „Unternehmen“ lädt und speichert Firmenname, Branche, Kurzbeschreibung, Adresse, Webseite, E-Mail-Adresse und Telefon. Neu sind `/api/company` im Backend und eine Migration mit den Feldern und der Zugriffsregel zum Ändern. Die Migration ist in LAPS2 schon ausgeführt.
 
 **Warum so:** Die Angaben sollen erhalten bleiben. Das Backend ermittelt die Firma aus der Anmeldung und nie aus der Anfrage, und die Zugriffsregel der Datenbank sperrt fremde Firmen zusätzlich. Jeder Benutzer darf die Daten seiner Firma ändern, weil es noch keine Rollen gibt. Die Längen sind auch in der Datenbank begrenzt, da die Webseite Supabase grundsätzlich direkt erreichen kann.
+
+## 2026-12-24: feat(chat): Chat mit KI-Modell über API
+
+**Was:** Neue Seite „Chat“ mit laufend erscheinender Antwort. Das Backend leitet Fragen unter `/api/chat` an einen Anbieter mit OpenAI-kompatibler API weiter. Adresse, Modell und Schlüssel kommen aus `LLM_BASE_URL`, `LLM_MODEL` und `LLM_API_KEY`. `docs/entwicklung.md` beschreibt die Einrichtung. Solange die Werte fehlen, meldet der Chat, dass er noch nicht eingerichtet ist.
+
+**Warum so:** Der Projektinhaber möchte den Chat über eine API betreiben, möglichst sicher. Nur das Backend kennt den Schlüssel, und nur angemeldete Benutzer mit Firma können fragen. Modell, Anweisungen und Antwortlänge legt der Server fest, damit Benutzer die Kosten pro Antwort nicht erhöhen können. Das gemeinsame API-Format passt auch zu Ollama, deshalb lässt sich der Anbieter ohne neuen Code wechseln. Der Verlauf wird nicht gespeichert. Ein Limit pro Benutzer und der Zugriff auf Dateien fehlen noch.

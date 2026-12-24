@@ -30,6 +30,25 @@ npm run dev
 
 Die Seite läuft dann unter <http://localhost:5173> und nutzt die Daten aus LAPS2.
 
+## Chat einrichten
+
+Der Chat nutzt jeden Anbieter mit OpenAI-kompatibler API. Das Backend liest dafür drei Umgebungsvariablen:
+
+- `LLM_BASE_URL`: Adresse der API, meist mit `/v1` am Ende
+- `LLM_MODEL`: Name des Modells
+- `LLM_API_KEY`: geheimer Schlüssel, bei Ollama nicht nötig
+
+Lokal mit Ollama (Standard-Port 11434):
+
+```sh
+cd backend
+LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen3:4b-instruct uv run uvicorn app.main:app --reload
+```
+
+Online stehen die Werte in Vercel unter **Settings > Environment Variables**, der Schlüssel als **Sensitive** und nur für **Production**. Er gehört nie ins Repository, in `frontend/` oder in eine Variable mit `VITE_`, denn diese Werte sind öffentlich. Beim Anbieter ein Ausgabenlimit setzen, denn die App begrenzt die Zahl der Anfragen pro Benutzer noch nicht.
+
+Fragen und Verlauf gehen an den eingestellten Anbieter. LAPS speichert sie nicht.
+
 ## Prüfen
 
 ```sh
@@ -57,7 +76,7 @@ Jede Änderung kommt als neue Datei nach `supabase/migrations/` und wird unter d
 
 ## Online stellen
 
-Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen sind nicht nötig.
+Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen braucht nur der Chat.
 
 Das Vercel-Projekt muss der Besitzer des Repositorys anlegen, solange es zu einem persönlichen GitHub-Konto gehört. Das Repository ist öffentlich. Würde es wieder privat, veröffentlicht Vercel im Hobby-Tarif nur Commits des Besitzers.
 

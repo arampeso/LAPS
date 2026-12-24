@@ -97,6 +97,22 @@ test('edits the company details', async () => {
   expect(JSON.parse(String(save?.[1]?.body))).toEqual({ ...company, address: 'Musterweg 1' })
 })
 
+test('chats and keeps the question when the model fails', async () => {
+  const answers = [new Response('Guten Tag'), new Response(null, { status: 502 })]
+  vi.mocked(fetch).mockImplementation(async (path) =>
+    path === '/api/me' ? Response.json(PROFILE) : answers.shift()!,
+  )
+  renderApp()
+  await userEvent.click(await screen.findByRole('link', { name: 'Chat' }))
+  const input = screen.getByLabelText<HTMLTextAreaElement>('Deine Nachricht')
+  await userEvent.type(input, 'Hallo{Enter}')
+  expect(await screen.findByText('Guten Tag')).toBeTruthy()
+  await userEvent.type(input, 'Und jetzt?{Enter}')
+  expect((await screen.findByRole('alert')).textContent).toContain('antwortet gerade nicht')
+  expect(input.value).toBe('Und jetzt?')
+  expect(screen.getByText('Guten Tag')).toBeTruthy()
+})
+
 test('offers a retry when the server is unreachable', async () => {
   vi.mocked(fetch).mockRejectedValueOnce(new TypeError())
   renderApp()
