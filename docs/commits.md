@@ -175,3 +175,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Neben jeder Datei unter „Eigenes Wissen“ und „Wissen“ steht der Knopf „Ansehen“. Er klappt den Text auf, den LAPS aus der Datei gelesen hat. Auf dem Handy stehen die Knöpfe unter dem Dateinamen.
 
 **Warum so:** Der Projektinhaber möchte sehen, was er den KI-Mitarbeitern gibt. Gezeigt wird der gespeicherte Text, weil genau ihn die KI-Mitarbeiter kennen und LAPS die Originaldatei nicht aufbewahrt. So fällt auch auf, wenn eine Datei schlecht gelesen wurde. Wer was sehen darf, entscheiden weiter die Zugriffsregeln der Datenbank. Offen: Originaldateien speichern und herunterladen.
+
+## 2026-12-24: feat(wissen): Originaldateien ansehen und PowerPoint lesen
+
+**Was:** „Ansehen“ öffnet die Datei in einem großen Fenster, so wie sie aussieht: Word als Seiten, PowerPoint als Folien, PDF direkt, Excel als Tabelle. Dort lässt sie sich herunterladen und auf den Text umschalten, den die KI-Mitarbeiter kennen. PowerPoint (.pptx) geht jetzt auch als Wissen. Neu ist der private Bucket `documents` (Migration `document_files`). Mit einem Dokument oder KI-Mitarbeiter werden auch die Originale gelöscht.
+
+**Warum so:** Der Projektinhaber möchte die richtige Datei sehen, nicht nur den Text. Gezeichnet wird im Browser mit `docx-preview`, `@aiden0z/pptx-renderer` und `read-excel-file`, damit keine Datei an einen fremden Dienst geht. Die Bibliotheken sind groß und laden erst beim Öffnen. Fremde Dateien können Skripte enthalten, deshalb verbietet eine Content-Security-Policy fremde Skripte, und unsichere Links werden entfernt. Lässt sich das Original nicht speichern, wird der ganze Upload zurückgenommen. Von älteren Dateien gibt es nur den Text, bis sie neu hochgeladen werden. Kleine Abweichungen von Word und PowerPoint sind möglich, Excel zeigt keine Farben und Diagramme.

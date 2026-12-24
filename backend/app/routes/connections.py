@@ -11,7 +11,7 @@ from app.routes.agents import find_agent
 from app.routes.auth import Token
 from app.social import instagram
 from app.social.posts import Connection, read_connections, read_image_paths
-from app.storage import delete_images
+from app.storage import delete_files
 from app.supabase import get_profile, query_supabase
 
 router = APIRouter()
@@ -65,4 +65,4 @@ def connect(agent_id: UUID, connection: NewConnection, token: Token) -> None:
 def delete_connection(connection_id: UUID, token: Token) -> None:
     images = read_image_paths(token, "connection_id", connection_id)
     query_supabase(token, "DELETE", "connections", {"id": f"eq.{connection_id}", "select": "id"})
-    delete_images(token, images)
+    delete_files(token, "post-images", images)

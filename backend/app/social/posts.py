@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from app.encryption import DecryptionError, decrypt
 from app.social import instagram
-from app.storage import sign_images
+from app.storage import sign_files
 from app.supabase import query_supabase
 
 # The limit of Instagram.
@@ -97,7 +97,7 @@ def publish_post(token: str, post_id: UUID, text: str) -> None:
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Die Verbindung ist nicht mehr lesbar. Bitte verbinde das Konto neu.",
         ) from None
-    image_url = sign_images(token, [path], IMAGE_LINK_SECONDS).get(path)
+    image_url = sign_files(token, "post-images", [path], IMAGE_LINK_SECONDS).get(path)
     if not image_url:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Das Bild fehlt.")
 

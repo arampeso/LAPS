@@ -2,12 +2,14 @@
 
 import io
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import PurePath
+from typing import Any
 
 from docx import Document
 from docx.table import Table
 from openpyxl import load_workbook
+from pptx import Presentation
 from pypdf import PdfReader
 
 # Vercel accepts requests of up to 4.5 MB.
@@ -63,10 +65,35 @@ def _read_xlsx(data: bytes) -> str:
     return "\n".join(lines)
 
 
+def _read_shapes(shapes: Iterable[Any]) -> Iterator[str]:
+    for shape in shapes:
+        if hasattr(shape, "shapes"):
+            yield from _read_shapes(shape.shapes)
+        elif shape.has_text_frame:
+            yield shape.text_frame.text
+        elif shape.has_table:
+            for row in shape.table.rows:
+                yield " | ".join(cell.text for cell in row.cells)
+
+
+def _read_pptx(data: bytes) -> str:
+    _check_unpacked_size(data)
+    slides = []
+    for number, slide in enumerate(Presentation(io.BytesIO(data)).slides, start=1):
+        lines = list(_read_shapes(slide.shapes))
+        if slide.has_notes_slide and (notes := slide.notes_slide.notes_text_frame):
+            if notes.text.strip():
+                lines.append(f"Notizen: {notes.text}")
+        if content := "\n".join(line for line in lines if line.strip()):
+            slides.append(f"Folie {number}\n{content}")
+    return "\n\n".join(slides)
+
+
 READERS: dict[str, Callable[[bytes], str]] = {
     ".pdf": _read_pdf,
     ".docx": _read_docx,
     ".xlsx": _read_xlsx,
+    ".pptx": _read_pptx,
     ".txt": _read_text,
     ".md": _read_text,
     ".csv": _read_text,
@@ -76,7 +103,9 @@ READERS: dict[str, Callable[[bytes], str]] = {
 def extract_text(name: str, data: bytes) -> str:
     reader = READERS.get(PurePath(name).suffix.lower())
     if not reader:
-        raise DocumentError("Möglich sind PDF, Word (.docx), Excel (.xlsx), TXT, MD und CSV.")
+        raise DocumentError(
+            "Möglich sind PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), TXT, MD und CSV."
+        )
     if len(data) > MAX_FILE_SIZE:
         raise DocumentError("Die Datei ist größer als 4 MB.")
     try:

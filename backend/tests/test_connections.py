@@ -69,6 +69,8 @@ class Services:
                 ]
         elif path.endswith("/profiles"):
             result = [{"company_id": "company"}]
+        elif path.endswith("/documents"):
+            result = [{"id": "file", "company_id": "company"}] if method == "GET" else []
         elif path.endswith("/agents"):
             result = [{"id": AGENT_ID, "name": "Max", "role": "", "instructions": ""}]
             result[0] |= {"provider": None, "model": None}
@@ -237,7 +239,10 @@ def test_rejects_other_images(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_deletes_images_as_well(monkeypatch: pytest.MonkeyPatch, path: str) -> None:
     services = use(monkeypatch, Services(image="company/a.jpg"))
     assert client.delete(path).status_code == 204
-    assert services.images == [("DELETE", "post-images", {"prefixes": ["company/a.jpg"]})]
+    assert services.images[0] == ("DELETE", "post-images", {"prefixes": ["company/a.jpg"]})
+    # An agent also has files.
+    files = [("DELETE", "documents", {"prefixes": ["company/file"]})]
+    assert services.images[1:] == (files if "/agents/" in path else [])
 
 
 def test_requires_login() -> None:

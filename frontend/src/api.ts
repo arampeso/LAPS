@@ -215,6 +215,15 @@ export async function fetchDocumentText(id: string): Promise<string> {
   return (await request<{ text: string }>(`/api/documents/${id}/text`)).text
 }
 
+/** Returns the original file, or null if only its text is stored. */
+export async function fetchDocumentFile(id: string): Promise<Blob | null> {
+  const { url } = await request<{ url: string | null }>(`/api/documents/${id}/file`)
+  if (!url) return null
+  const response = await fetch(url).catch(() => null)
+  if (!response?.ok) throw new Error('Die Datei lässt sich gerade nicht laden.')
+  return response.blob()
+}
+
 export function deleteDocument(id: string): Promise<void> {
   return request(`/api/documents/${id}`, 'DELETE')
 }

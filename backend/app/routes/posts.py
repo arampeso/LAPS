@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from app.routes.auth import Token
 from app.routes.fields import text
 from app.social.posts import IMAGE_LINK_SECONDS, MAX_TEXT_LENGTH, publish_post, read_image_paths
-from app.storage import delete_images, save_image, sign_images
+from app.storage import delete_files, save_file, sign_files
 from app.supabase import query_supabase
 
 # For whole requests, this is almost the limit of Vercel.
@@ -40,7 +40,7 @@ class PostUpdate(BaseModel):
 
 def with_images(token: str, rows: list[dict[str, Any]]) -> list[PostResponse]:
     paths = [row["image_path"] for row in rows if row["image_path"]]
-    links = sign_images(token, paths, IMAGE_LINK_SECONDS)
+    links = sign_files(token, "post-images", paths, IMAGE_LINK_SECONDS)
     return [PostResponse(**{**row, "image_url": links.get(row["image_path"])}) for row in rows]
 
 
@@ -92,14 +92,14 @@ def update_image(post_id: UUID, file: UploadFile, token: Token) -> PostResponse:
     if not rows:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Diesen Entwurf gibt es nicht mehr.")
     path = f"{rows[0]['company_id']}/{uuid4()}.jpg"
-    save_image(token, path, data)
+    save_file(token, "post-images", path, data, "image/jpeg")
     try:
         post = update_draft(token, post_id, {"image_path": path})
     except HTTPException:
-        delete_images(token, [path])
+        delete_files(token, "post-images", [path])
         raise
     if old := rows[0]["image_path"]:
-        delete_images(token, [old])
+        delete_files(token, "post-images", [old])
     return post
 
 
@@ -113,4 +113,4 @@ def publish(post_id: UUID, update: PostUpdate, token: Token) -> None:
 def delete_post(post_id: UUID, token: Token) -> None:
     images = read_image_paths(token, "id", post_id)
     query_supabase(token, "DELETE", "posts", {"id": f"eq.{post_id}", "select": "id"})
-    delete_images(token, images)
+    delete_files(token, "post-images", images)

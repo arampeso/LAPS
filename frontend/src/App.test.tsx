@@ -55,6 +55,14 @@ async function submitLogin() {
 }
 
 beforeEach(() => {
+  // jsdom has dialogs, but cannot open or close them.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
   auth.getSession.mockResolvedValue(SESSION)
   auth.signOut.mockResolvedValue({ error: null })
   vi.stubGlobal('fetch', vi.fn(respond()))
@@ -307,6 +315,8 @@ test('uploads files and explains which one failed', async () => {
   vi.mocked(fetch).mockImplementation(async (path, init) => {
     if (!String(path).startsWith('/api/documents')) return respond(undefined, [NOVA])(path, init)
     if (path === '/api/documents/preise.txt/text') return Response.json({ text: 'Hallo' })
+    // A file from before the originals were stored.
+    if (path === '/api/documents/preise.txt/file') return Response.json({ url: null })
     if (init?.method !== 'POST') return Response.json(stored)
     upload(path)
     const { name, size } = (init.body as FormData).get('file') as File
@@ -325,10 +335,10 @@ test('uploads files and explains which one failed', async () => {
   expect(screen.getByRole('alert').textContent).toBe('scan.pdf: Kein Text.')
   expect(upload).toHaveBeenCalledWith('/api/documents?agent_id=nova')
 
-  const view = screen.getByRole('button', { name: 'preise.txt ansehen' })
-  await userEvent.click(view)
+  await userEvent.click(screen.getByRole('button', { name: 'preise.txt ansehen' }))
   expect(await screen.findByText('Hallo')).toBeTruthy()
-  await userEvent.click(view)
+  expect(screen.getByText(/nur der Text gespeichert/)).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Schließen' }))
   expect(screen.queryByText('Hallo')).toBeNull()
 })
 

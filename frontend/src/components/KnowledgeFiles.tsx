@@ -2,10 +2,10 @@ import { type ChangeEvent, useCallback, useEffect, useState } from 'react'
 import {
   deleteDocument,
   fetchDocuments,
-  fetchDocumentText,
   type KnowledgeDocument,
   uploadDocument,
 } from '../api.ts'
+import { FileViewer } from './FileViewer.tsx'
 
 // Matches the backend. Vercel rejects larger requests before they reach it.
 const MAX_FILE_SIZE = 4 * 1024 * 1024
@@ -25,7 +25,7 @@ export function KnowledgeFiles({ agentId, description }: Props) {
   const [documents, setDocuments] = useState<KnowledgeDocument[]>()
   const [errors, setErrors] = useState<string[]>([])
   const [uploading, setUploading] = useState('')
-  const [opened, setOpened] = useState<{ id: string; text: string }>()
+  const [opened, setOpened] = useState<KnowledgeDocument>()
 
   const load = useCallback(
     () => fetchDocuments(agentId).then(setDocuments, (reason: Error) => setErrors([reason.message])),
@@ -57,16 +57,6 @@ export function KnowledgeFiles({ agentId, description }: Props) {
     await load()
   }
 
-  async function handleOpen(id: string) {
-    if (opened?.id === id) return setOpened(undefined)
-    setErrors([])
-    try {
-      setOpened({ id, text: await fetchDocumentText(id) })
-    } catch (reason) {
-      setErrors([(reason as Error).message])
-    }
-  }
-
   async function handleDelete(document: KnowledgeDocument) {
     if (!window.confirm(`„${document.name}“ wirklich löschen?`)) return
     setErrors([])
@@ -82,14 +72,14 @@ export function KnowledgeFiles({ agentId, description }: Props) {
     <>
       <section className="upload">
         <p>
-          {description} Möglich sind PDF, Word, Excel, TXT, MD und CSV bis 4 MB.
+          {description} Möglich sind PDF, Word, Excel, PowerPoint, TXT, MD und CSV bis 4 MB.
         </p>
         <label className="button" aria-disabled={uploading !== ''}>
           Dateien hochladen
           <input
             type="file"
             multiple
-            accept=".pdf,.docx,.xlsx,.txt,.md,.csv"
+            accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv"
             disabled={uploading !== ''}
             onChange={handleUpload}
           />
@@ -132,11 +122,10 @@ export function KnowledgeFiles({ agentId, description }: Props) {
               <div className="actions">
                 <button
                   className="button quiet"
-                  aria-expanded={opened?.id === document.id}
                   aria-label={`${document.name} ansehen`}
-                  onClick={() => handleOpen(document.id)}
+                  onClick={() => setOpened(document)}
                 >
-                  {opened?.id === document.id ? 'Schließen' : 'Ansehen'}
+                  Ansehen
                 </button>
                 <button
                   className="button quiet"
@@ -146,17 +135,11 @@ export function KnowledgeFiles({ agentId, description }: Props) {
                   Löschen
                 </button>
               </div>
-              {opened?.id === document.id && (
-                <section className="file-text" aria-label={`Inhalt von ${document.name}`}>
-                  <p>Das ist der Text, den LAPS aus der Datei gelesen hat.</p>
-                  {/* Can be focused, so the keyboard can scroll it. */}
-                  <pre tabIndex={0}>{opened.text}</pre>
-                </section>
-              )}
             </li>
           ))}
         </ul>
       )}
+      {opened && <FileViewer document={opened} onClose={() => setOpened(undefined)} />}
     </>
   )
 }

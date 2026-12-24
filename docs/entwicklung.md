@@ -67,7 +67,7 @@ LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen3:4b-instruct uv run uvicor
 
 Dateien unter **Wissen** kennen alle KI-Mitarbeiter der Firma. Dateien unter **Eigenes Wissen** kennt nur der jeweilige KI-Mitarbeiter. Das trennt die KI-Mitarbeiter, nicht die Benutzer: Jeder in der Firma kann alle Dateien verwalten.
 
-Es lassen sich PDF, Word (.docx), Excel (.xlsx), TXT, MD und CSV bis 4 MB hochladen, denn Vercel nimmt höchstens 4,5 MB pro Anfrage an. Gespeichert wird nur der Text, nicht die Datei selbst. Eingescannte Seiten ohne Text gehen nicht.
+Es lassen sich PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), TXT, MD und CSV bis 4 MB hochladen, denn Vercel nimmt höchstens 4,5 MB pro Anfrage an. Die KI-Mitarbeiter arbeiten mit dem Text. Das Original liegt im privaten Bucket `documents` unter `Firma/Dokument` und wird beim Ansehen im Browser gezeichnet, ohne fremden Dienst. Dateien von vor dem 24.12.2026 haben nur ihren Text, bis man sie neu hochlädt. Damit kein Skript aus einer Datei läuft, setzt der Build in `vite.config.ts` eine Content-Security-Policy. Eingescannte Seiten ohne Text gehen nicht.
 
 Zu jeder Frage sucht der Server passende Textstellen und gibt sie dem Modell mit. Zusätzlich kann der KI-Mitarbeiter selbst suchen und ganze Dateien lesen. Gesucht wird nach Wörtern (Volltextsuche von PostgreSQL) und nach Bedeutung (Vektoren mit `pgvector`), beide Ergebnisse werden zusammengeführt.
 

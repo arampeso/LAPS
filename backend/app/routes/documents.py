@@ -10,7 +10,11 @@ from app.ai.embeddings import BATCH_SIZE, embed_missing
 from app.ai.files import DocumentError, extract_text, split_text
 from app.routes.agents import find_agent
 from app.routes.auth import Token, me
-from app.supabase import query_supabase
+from app.storage import delete_files, save_file, sign_files
+from app.supabase import get_profile, query_supabase
+
+# Only as long as the website needs to load a file.
+FILE_LINK_SECONDS = 300
 
 router = APIRouter()
 
@@ -24,6 +28,15 @@ class DocumentResponse(BaseModel):
 
 class DocumentText(BaseModel):
     text: str
+
+
+class DocumentFile(BaseModel):
+    # Files from before the originals were stored have none.
+    url: str | None
+
+
+def file_path(token: str, document_id: str | UUID) -> str:
+    return f"{get_profile(token, 'company_id')['company_id']}/{document_id}"
 
 
 @router.get("/api/documents")
@@ -73,6 +86,13 @@ def upload_document(
         if error.status_code == status.HTTP_409_CONFLICT:
             error.detail = "Eine Datei mit diesem Namen gibt es schon. Lösche sie zuerst."
         raise
+    try:
+        # The type is neutral, so no browser ever runs a file from there.
+        path = file_path(token, rows[0]["id"])
+        save_file(token, "documents", path, data, "application/octet-stream")
+    except HTTPException:
+        query_supabase(token, "DELETE", "documents", {"id": f"eq.{rows[0]['id']}"})
+        raise
     # One batch more than the file needs, in case older files are still waiting.
     embed_missing(token, max_batches=len(parts) // BATCH_SIZE + 2)
     return DocumentResponse.model_validate(rows[0])
@@ -80,7 +100,7 @@ def upload_document(
 
 @router.get("/api/documents/{document_id}/text")
 def read_text(document_id: UUID, token: Token) -> DocumentText:
-    """The text the agents know. The original file is not stored."""
+    """The text the agents know."""
     rows = query_supabase(
         token,
         "GET",
@@ -92,6 +112,14 @@ def read_text(document_id: UUID, token: Token) -> DocumentText:
     return DocumentText(text="".join(row["content"] for row in rows))
 
 
+@router.get("/api/documents/{document_id}/file")
+def read_file(document_id: UUID, token: Token) -> DocumentFile:
+    path = file_path(token, document_id)
+    return DocumentFile(url=sign_files(token, "documents", [path], FILE_LINK_SECONDS).get(path))
+
+
 @router.delete("/api/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_document(document_id: UUID, token: Token) -> None:
+    path = file_path(token, document_id)
     query_supabase(token, "DELETE", "documents", {"id": f"eq.{document_id}"})
+    delete_files(token, "documents", [path])

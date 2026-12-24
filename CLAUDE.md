@@ -14,7 +14,7 @@ Eine Web-App: ein KI-Dashboard für Firmen, das verkauft werden soll.
 - **Frontend (`frontend/`):** React 19, TypeScript 7, Vite 8, React Router 8. Eigenes CSS ohne UI-Bibliothek, Schrift Figtree.
 - **Backend (`backend/`):** Python 3.12, FastAPI, Pydantic, httpx. Pakete mit uv.
 - **Anmeldung und Datenbank (`supabase/`):** Supabase Auth und PostgreSQL, Projekt LAPS2. Row Level Security trennt die Firmen.
-- **KI-Mitarbeiter:** LangChain (`create_agent`, intern LangGraph). Jeder ist ein Eintrag in der Tabelle `agents`, Nova ist der erste. API-Keys pro Firma und Anbieter, Modell pro KI-Mitarbeiter. Wissen über RAG: Volltextsuche von PostgreSQL und Vektoren (`pgvector`, Embeddings zentral über Mistral), getrennt nach Firma und KI-Mitarbeiter.
+- **KI-Mitarbeiter:** LangChain (`create_agent`, intern LangGraph). Jeder ist ein Eintrag in der Tabelle `agents`, Nova ist der erste. API-Keys pro Firma und Anbieter, Modell pro KI-Mitarbeiter. Wissen über RAG: Volltextsuche von PostgreSQL und Vektoren (`pgvector`, Embeddings zentral über Mistral), getrennt nach Firma und KI-Mitarbeiter. Die Originaldateien liegen in Supabase Storage.
 - **Connections:** Instagram pro KI-Mitarbeiter über die Graph API von Meta („Unified login“), verbunden mit einem Zugangsschlüssel aus der Meta-App der Firma. Beiträge entstehen als Entwurf, Bilder liegen in Supabase Storage.
 - **Hosting (`vercel.json`):** Vercel, Frontend und Backend unter einer Adresse, `/api` geht an das Backend. `main` wird automatisch veröffentlicht.
 - **Prüfen:** Frontend mit oxlint und Vitest, Backend mit Ruff, mypy (strict) und pytest.

@@ -6,6 +6,8 @@ import pytest
 from docx import Document
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
+from pptx import Presentation
+from pptx.util import Inches
 from pydantic import SecretStr
 from pypdf import PdfWriter
 
@@ -43,6 +45,21 @@ def make_xlsx() -> bytes:
     return buffer.getvalue()
 
 
+def make_pptx(with_text: bool = True) -> bytes:
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[5])
+    if with_text:
+        slide.shapes.title.text = "Preise"
+        area = [Inches(1)] * 4
+        table = slide.shapes.add_table(1, 2, *area).table
+        table.cell(0, 0).text, table.cell(0, 1).text = "Beratung", "90 Euro"
+        slide.shapes.add_group_shape().shapes.add_textbox(*area).text_frame.text = "Gruppe"
+        slide.notes_slide.notes_text_frame.text = "Pause"
+    buffer = io.BytesIO()
+    presentation.save(buffer)
+    return buffer.getvalue()
+
+
 def make_empty_pdf() -> bytes:
     writer = PdfWriter()
     writer.add_blank_page(100, 100)
@@ -56,6 +73,11 @@ def make_empty_pdf() -> bytes:
     [
         ("a.docx", make_docx(), "Preisliste\nBeratung | 90 Euro"),
         ("a.XLSX", make_xlsx(), "Beratung | 90"),
+        (
+            "a.pptx",
+            make_pptx(),
+            "Folie 1\nPreise\nBeratung | 90 Euro\nGruppe\nNotizen: Pause",
+        ),
         ("a.txt", "Grüße\0".encode(), "Grüße"),
         ("a.csv", "Größe;1".encode("cp1252"), "Größe;1"),
     ],
@@ -70,6 +92,8 @@ def test_reads_text(name: str, data: bytes, expected: str) -> None:
         ("a.exe", b"x", "Möglich sind"),
         ("a.pdf", b"x", "beschädigt"),
         ("a.docx", b"x", "beschädigt"),
+        ("a.pptx", b"x", "beschädigt"),
+        ("a.pptx", make_pptx(with_text=False), "keinen lesbaren Text"),
         ("a.pdf", make_empty_pdf(), "Scan"),
         ("a.txt", b" ", "keinen lesbaren Text"),
         ("a.txt", b"x" * (MAX_FILE_SIZE + 1), "4 MB"),
@@ -88,42 +112,88 @@ def test_splits_without_losing_text(text: str) -> None:
     assert all(0 < len(part) <= PART_LENGTH for part in parts)
 
 
-@pytest.mark.parametrize(("status_code", "expected"), [(200, 201), (409, 409)])
-@pytest.mark.parametrize("agent", [None, AGENT["id"]])
-def test_uploads_a_file(
-    monkeypatch: pytest.MonkeyPatch, status_code: int, expected: int, agent: str | None
-) -> None:
-    calls: list[tuple[str, Any]] = []
+DOCUMENT_ID = "525539cd-4b6b-4d5d-a606-20d2f9da09be"
+STORED = f"documents/company/{DOCUMENT_ID}"
+
+
+@pytest.fixture
+def calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, Any]]:
+    """Stands in for the database and the storage, and lists what reaches them."""
+    seen: list[tuple[str, str, Any]] = []
 
     def request(method: str, url: str, **kwargs: Any) -> httpx.Response:
-        calls.append((url, kwargs["json"]))
-        saved = {
-            "id": "525539cd-4b6b-4d5d-a606-20d2f9da09be",
-            "name": "Urlaub.txt",
-            "size": 7,
-            "created_at": "2026-12-24T12:00:00Z",
-        }
-        is_upload = url.endswith("/rpc/add_document")
-        if url.endswith("/agents"):
-            return httpx.Response(200, json=[AGENT], request=httpx.Request(method, url))
-        body = [saved] if is_upload else [{"name": "Mia", "companies": {"name": "M"}}]
-        code = status_code if is_upload else 200
-        return httpx.Response(code, json=body, request=httpx.Request(method, url))
+        assert kwargs["headers"]["Authorization"] == "Bearer token-of-mia"
+        path = url.split("/v1/")[1]
+        seen.append((method, path, kwargs.get("json", kwargs.get("content"))))
+        saved = {"id": DOCUMENT_ID, "name": "a.txt", "size": 7, "created_at": "2026-12-24T12:00Z"}
+        body: Any = {
+            "rpc/add_document": [saved],
+            "agents": [AGENT],
+            "profiles": [{"name": "Mia", "company_id": "company", "companies": {"name": "M"}}],
+            "object/sign/documents": [
+                {"path": f"company/{DOCUMENT_ID}", "signedURL": "/object/sign/x"},
+                {"path": "company/other", "signedURL": None},
+            ],
+        }.get(path, [])
+        return httpx.Response(200, json=body, request=httpx.Request(method, url))
 
     monkeypatch.setattr("httpx.request", request)
     monkeypatch.setattr(settings, "embedding_api_key", SecretStr(""))
-    response = client.post(
-        "/api/documents",
-        params={"agent_id": agent} if agent else {},
-        files={"file": ("Urlaub.txt", b"31 Tage")},
-    )
+    return seen
+
+
+def fail(monkeypatch: pytest.MonkeyPatch, broken: str, status_code: int) -> None:
+    working = httpx.request
+
+    def request(method: str, url: str, **kwargs: Any) -> httpx.Response:
+        response = working(method, url, **kwargs)
+        if broken not in url:
+            return response
+        return httpx.Response(status_code, json={}, request=response.request)
+
+    monkeypatch.setattr("httpx.request", request)
+
+
+@pytest.mark.parametrize("agent", [None, AGENT["id"]])
+def test_uploads_a_file(calls: list[tuple[str, str, Any]], agent: str | None) -> None:
+    params = {"agent_id": agent} if agent else {}
+    files = {"file": ("a.txt", b"31 Tage")}
+    assert client.post("/api/documents", params=params, files=files).status_code == 201
+    entry = {"file_name": "a.txt", "file_size": 7, "contents": ["31 Tage"], "agent": agent}
+    assert ("POST", "rpc/add_document", entry) in calls
+    # The original as well, unchanged.
+    assert calls[-1] == ("POST", f"object/{STORED}", b"31 Tage")
+
+
+@pytest.mark.parametrize(
+    ("broken", "status_code", "expected"), [("rpc/add_document", 409, 409), ("object/", 500, 502)]
+)
+def test_keeps_nothing_of_a_failed_upload(
+    monkeypatch: pytest.MonkeyPatch,
+    calls: list[tuple[str, str, Any]],
+    broken: str,
+    status_code: int,
+    expected: int,
+) -> None:
+    fail(monkeypatch, broken, status_code)
+    response = client.post("/api/documents", files={"file": ("a.txt", b"31 Tage")})
     assert response.status_code == expected
-    assert calls[-1][1] == {
-        "file_name": "Urlaub.txt",
-        "file_size": 7,
-        "contents": ["31 Tage"],
-        "agent": agent,
-    }
+    assert (calls[-1][:2] == ("DELETE", "documents")) is (broken == "object/")
+
+
+@pytest.mark.parametrize(("document_id", "stored"), [(DOCUMENT_ID, True), (AGENT["id"], False)])
+def test_links_to_the_original(
+    calls: list[tuple[str, str, Any]], document_id: str, stored: bool
+) -> None:
+    url = client.get(f"/api/documents/{document_id}/file").json()["url"]
+    assert (url or "").endswith("/storage/v1/object/sign/x") is stored
+    assert calls[-1][2] == {"expiresIn": 300, "paths": [f"company/{document_id}"]}
+
+
+def test_deletes_the_original_as_well(calls: list[tuple[str, str, Any]]) -> None:
+    assert client.delete(f"/api/documents/{DOCUMENT_ID}").status_code == 204
+    assert calls[-2][:2] == ("DELETE", "documents")
+    assert calls[-1] == ("DELETE", "object/documents", {"prefixes": [f"company/{DOCUMENT_ID}"]})
 
 
 def test_requires_login() -> None:
@@ -153,5 +223,6 @@ def test_shows_the_text_of_a_file(
         assert response.json() == {"text": "Eins. Zwei."}
 
 
-def test_shows_no_text_without_login() -> None:
-    assert TestClient(app).get(f"/api/documents/{AGENT['id']}/text").status_code == 401
+@pytest.mark.parametrize("kind", ["text", "file"])
+def test_shows_nothing_without_login(kind: str) -> None:
+    assert TestClient(app).get(f"/api/documents/{DOCUMENT_ID}/{kind}").status_code == 401

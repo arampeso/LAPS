@@ -648,18 +648,57 @@ h2 {
   color: var(--muted);
 }
 
-.file-text {
-  grid-column: 1 / -1;
-  display: grid;
-  gap: 8px;
+.viewer {
+  width: min(1100px, 100vw - 32px);
+  max-width: none;
+  height: calc(100dvh - 32px);
+  max-height: none;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--page);
+  color: var(--ink);
 }
 
-.file-text p {
+.viewer[open] {
+  display: flex;
+}
+
+.viewer::backdrop {
+  background: rgb(16 20 24 / 0.6);
+}
+
+.viewer header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.viewer [role='status'] {
   color: var(--muted);
 }
 
-.file-text pre {
-  max-height: 60vh;
+/* Paper stays white, also in dark mode. */
+.viewer-page {
+  flex: 1;
+  overflow: auto;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.viewer-page iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.viewer pre {
+  flex: 1;
   margin: 0;
   padding: 16px;
   overflow-y: auto;
