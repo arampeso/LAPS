@@ -157,3 +157,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Jede Firma trägt App-ID und App-Geheimcode ihrer Meta-App unter „Connections“ oder „Einstellungen“ ein, eine Anleitung steht daneben. Die Umgebungsvariablen `META_APP_ID`, `META_APP_SECRET` und `META_CONFIG_ID` entfallen. Neu ist die Tabelle `meta_apps`, die Migration ist in LAPS2 schon ausgeführt.
 
 **Warum so:** Der Projektinhaber möchte Facebook und Instagram auf der Webseite einrichten und nicht auf dem Server. Der Geheimcode wird wie die API-Keys verschlüsselt und nie wieder angezeigt. LAPS prüft die Angaben vor dem Speichern bei Meta, damit Tippfehler sofort auffallen. Getestet wurde nur mit einem nachgebauten Meta. Offen: Test mit einer echten App.
+
+## 2026-12-24: feat(connections): Instagram mit Zugangsschlüssel statt Facebook
+
+**Was:** Unter „Connections“ geht es nur noch um Instagram. Man fügt dort einen Zugangsschlüssel aus der eigenen Meta-App ein, eine Anleitung steht daneben. Facebook, „Ohne Freigabe posten“, die Anmeldung über Meta und das Formular für die Meta-App entfallen. Die Datenbank bleibt gleich, die Tabelle `meta_apps` wird nicht mehr genutzt.
+
+**Warum so:** Dem Projektinhaber reicht vorerst Instagram. Neue Apps bei Meta bieten dafür „Unified login“ an, das ohne Facebook-Seite auskommt und einen Schlüssel direkt im Dashboard erzeugt. So entfallen Geheimcode, Weiterleitung und Anmeldeseite. LAPS prüft den Schlüssel beim Einfügen und speichert ihn verschlüsselt. Getestet wurde nur mit einem nachgebauten Instagram. Offen: Test mit einem echten Konto und eine Anmeldung per Knopf für Kunden, die eine geprüfte App braucht.

@@ -1,7 +1,6 @@
 import { Link } from 'react-router'
 import type { CurrentUser } from '../api.ts'
 import { ApiKeys } from '../components/ApiKeys.tsx'
-import { MetaAppForm } from '../components/MetaAppForm.tsx'
 
 export function SettingsPage({ user }: { user: CurrentUser }) {
   return (
@@ -18,7 +17,6 @@ export function SettingsPage({ user }: { user: CurrentUser }) {
         <dd>{user.email}</dd>
       </dl>
       <ApiKeys />
-      <MetaAppForm />
     </>
   )
 }

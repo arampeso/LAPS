@@ -4,13 +4,13 @@ const MIN_RATIO = 4 / 5
 const MAX_RATIO = 1.91
 
 /** The size of the picture and of the white area around it that keeps the allowed format. */
-export function fitImage(width: number, height: number, padded: boolean) {
+export function fitImage(width: number, height: number) {
   const ratio = width / height
-  const allowed = padded ? Math.min(Math.max(ratio, MIN_RATIO), MAX_RATIO) : ratio
+  const allowed = Math.min(Math.max(ratio, MIN_RATIO), MAX_RATIO)
   const areaWidth = ratio < allowed ? height * allowed : width
   const areaHeight = ratio > allowed ? width / allowed : height
-  // Never larger than the original. A tall picture without padding is limited by its height.
-  const scale = Math.min(1, MAX_WIDTH / areaWidth, (MAX_WIDTH * 1.5) / areaHeight)
+  // Never larger than the original.
+  const scale = Math.min(1, MAX_WIDTH / areaWidth)
   return {
     areaWidth: Math.round(areaWidth * scale),
     areaHeight: Math.round(areaHeight * scale),
@@ -19,12 +19,12 @@ export function fitImage(width: number, height: number, padded: boolean) {
   }
 }
 
-/** Turns any image the browser can show into a JPEG that Meta accepts. */
-export async function prepareImage(file: File, padded: boolean): Promise<File> {
+/** Turns any image the browser can show into a JPEG that Instagram accepts. */
+export async function prepareImage(file: File): Promise<File> {
   const picture = await createImageBitmap(file).catch(() => {
     throw new Error('Dieses Bild lässt sich nicht öffnen. Möglich sind JPEG, PNG und WebP.')
   })
-  const size = fitImage(picture.width, picture.height, padded)
+  const size = fitImage(picture.width, picture.height)
   const canvas = document.createElement('canvas')
   canvas.width = size.areaWidth
   canvas.height = size.areaHeight

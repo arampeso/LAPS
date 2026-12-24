@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     supabase_url: str = "https://tccrqppmonwwhpsqnwcd.supabase.co"
     supabase_publishable_key: str = "sb_publishable_DKuNunpsmE22F6g_UoxHnA_4bN86iOX"
 
-    # Encrypts the API keys, the secrets of Meta apps and the access tokens of connected accounts.
+    # Encrypts the API keys and the access tokens of connected accounts.
     settings_encryption_key: SecretStr = SecretStr("")
 
     # Makes the files searchable by meaning. One central key, independent of the chat provider

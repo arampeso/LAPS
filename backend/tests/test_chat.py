@@ -16,7 +16,7 @@ from app.config import settings
 from app.encryption import encrypt
 from app.main import app
 from app.routes.auth import ProfileResponse, me
-from app.social.posts import Connection, Platform
+from app.social.posts import Connection
 
 client = TestClient(app, headers={"Authorization": "Bearer token-of-mia"})
 AGENT_ID = "525539cd-4b6b-4d5d-a606-20d2f9da09be"
@@ -184,11 +184,9 @@ def test_reads_files_only_as_this_agent(
     assert logged_in[-1][4]["agent"] == AGENT_ID
 
 
-def connect(monkeypatch: pytest.MonkeyPatch, platform: Platform, auto: bool) -> list[str]:
+def connect(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Connects an account and returns the list of what happens to it."""
-    connection = Connection(
-        id=UUID(AGENT_ID), platform=platform, account_name="Muster GmbH", auto_publish=auto
-    )
+    connection = Connection(id=UUID(AGENT_ID), account_name="muster_gmbh")
     events: list[str] = []
 
     def draft(_: str, agent_id: UUID, used: Connection, text: str) -> UUID:
@@ -198,24 +196,12 @@ def connect(monkeypatch: pytest.MonkeyPatch, platform: Platform, auto: bool) -> 
 
     monkeypatch.setattr("app.ai.agent.read_connections", lambda *_: [connection])
     monkeypatch.setattr("app.ai.agent.create_draft", draft)
-    monkeypatch.setattr("app.ai.agent.publish_post", lambda *_: events.append("published"))
     return events
 
 
-@pytest.mark.parametrize(
-    ("platform", "auto", "expected"),
-    [
-        ("facebook", False, ["draft Hallo", "draft Welt"]),
-        ("instagram", False, ["draft Hallo", "draft Welt"]),
-        # Only the first post of an answer goes online without a person.
-        ("facebook", True, ["draft Hallo", "published", "draft Welt"]),
-    ],
-)
-def test_writes_posts(
-    monkeypatch: pytest.MonkeyPatch, platform: Platform, auto: bool, expected: list[str]
-) -> None:
-    events = connect(monkeypatch, platform, auto)
-    args = {"platform": platform, "account_name": "@muster gmbh", "text": " Hallo "}
+def test_writes_posts(monkeypatch: pytest.MonkeyPatch) -> None:
+    events = connect(monkeypatch)
+    args = {"account_name": "@Muster_GmbH", "text": " Hallo "}
     call = {"name": "create_post", "args": args, "id": "1"}
     model = use_model(
         monkeypatch,
@@ -227,15 +213,14 @@ def test_writes_posts(
         ],
     )
     assert client.post("/api/chat", json=QUESTION).text == "Fertig."
-    assert events == expected
-    assert "account_name=Muster GmbH" in str(model.seen[0][0].content)
-    result = str(model.seen[1][-1].content)
-    assert ("veröffentlicht." in result) and (("noch nicht" in result) is not auto)
+    assert events == ["draft Hallo", "draft Welt"]
+    assert "- muster_gmbh" in str(model.seen[0][0].content)
+    assert "noch nicht veröffentlicht" in str(model.seen[1][-1].content)
 
 
 def test_only_posts_to_connected_accounts(monkeypatch: pytest.MonkeyPatch) -> None:
-    events = connect(monkeypatch, "facebook", True)
-    args = {"platform": "facebook", "account_name": "Andere Firma", "text": "Hallo"}
+    events = connect(monkeypatch)
+    args = {"account_name": "Andere Firma", "text": "Hallo"}
     call = {"name": "create_post", "args": args, "id": "1"}
     model = use_model(monkeypatch, [AIMessage("", tool_calls=[call]), AIMessage("Geht nicht.")])
     client.post("/api/chat", json=QUESTION)

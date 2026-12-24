@@ -1,6 +1,5 @@
 import { type ChangeEvent, useState } from 'react'
 import {
-  type Connection,
   deletePost,
   type Post,
   publishPost,
@@ -9,27 +8,22 @@ import {
 } from '../api.ts'
 import { prepareImage } from '../image.ts'
 
-// The limits match the backend.
-const PLATFORMS = {
-  facebook: { name: 'Facebook', maxLength: 5000 },
-  instagram: { name: 'Instagram', maxLength: 2200 },
-}
+// The same limit as in the backend.
+const MAX_LENGTH = 2200
 const STATES = { draft: 'Entwurf', publishing: 'Unklar', published: 'Veröffentlicht' }
 
 interface Props {
   post: Post
-  platform: Connection['platform']
   accountName: string
   onChanged: () => Promise<void>
 }
 
-export function PostCard({ post, platform, accountName, onChanged }: Props) {
+export function PostCard({ post, accountName, onChanged }: Props) {
   const [text, setText] = useState(post.text)
   const [error, setError] = useState(post.error ?? '')
   const [pending, setPending] = useState('')
-  const { name, maxLength } = PLATFORMS[platform]
   const isDraft = post.status === 'draft'
-  const needsImage = platform === 'instagram' && !post.image_url
+  const needsImage = !post.image_url
 
   async function run(label: string, action: () => Promise<unknown>) {
     setError('')
@@ -49,26 +43,26 @@ export function PostCard({ post, platform, accountName, onChanged }: Props) {
     event.currentTarget.value = ''
     if (!file) return
     void run('Bild wird hochgeladen …', async () =>
-      uploadPostImage(post.id, await prepareImage(file, platform === 'instagram')),
+      uploadPostImage(post.id, await prepareImage(file)),
     )
   }
 
   function handlePublish() {
-    if (!window.confirm(`Jetzt öffentlich auf ${name} („${accountName}“) posten?`)) return
+    if (!window.confirm(`Jetzt öffentlich auf Instagram („${accountName}“) posten?`)) return
     void run('Wird veröffentlicht …', () => publishPost(post.id, text))
   }
 
   function handleDelete() {
     const question = isDraft
       ? 'Entwurf löschen?'
-      : `Beitrag aus LAPS entfernen? Auf ${name} bleibt er bestehen.`
+      : `Beitrag aus LAPS entfernen? Auf Instagram bleibt er bestehen.`
     if (window.confirm(question)) void run('Wird gelöscht …', () => deletePost(post.id))
   }
 
   return (
     <li className="post">
       <p className="post-head">
-        <strong>{accountName}</strong> auf {name}
+        <strong>{accountName}</strong> auf Instagram
         <span className={`state ${post.status}`}>{STATES[post.status]}</span>
       </p>
       {post.image_url && <img src={post.image_url} alt="Bild des Beitrags" />}
@@ -76,7 +70,7 @@ export function PostCard({ post, platform, accountName, onChanged }: Props) {
         <textarea
           aria-label="Text des Beitrags"
           rows={6}
-          maxLength={maxLength}
+          maxLength={MAX_LENGTH}
           value={text}
           disabled={pending !== ''}
           onChange={(event) => setText(event.target.value)}
@@ -86,7 +80,7 @@ export function PostCard({ post, platform, accountName, onChanged }: Props) {
       )}
       {post.status === 'publishing' && !pending && (
         <p>
-          Es ist unklar, ob dieser Beitrag online ist. Sieh auf {name} nach, bevor du ihn neu
+          Es ist unklar, ob dieser Beitrag online ist. Sieh auf Instagram nach, bevor du ihn neu
           schreiben lässt.
         </p>
       )}

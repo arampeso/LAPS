@@ -9,11 +9,11 @@ from pydantic import BaseModel
 
 from app.routes.auth import Token
 from app.routes.fields import text
-from app.social.posts import IMAGE_LINK_SECONDS, publish_post, read_image_paths
+from app.social.posts import IMAGE_LINK_SECONDS, MAX_TEXT_LENGTH, publish_post, read_image_paths
 from app.storage import delete_images, save_image, sign_images
 from app.supabase import query_supabase
 
-# Also the limit of Facebook and, for whole requests, almost that of Vercel.
+# For whole requests, this is almost the limit of Vercel.
 MAX_IMAGE_SIZE = 4 * 1024 * 1024
 MAX_LISTED_POSTS = 50
 
@@ -35,7 +35,7 @@ POST_COLUMNS = "id,connection_id,text,status,error,link,created_at,image_path"
 
 
 class PostUpdate(BaseModel):
-    text: Annotated[str, text(5000, min_length=1)]
+    text: Annotated[str, text(MAX_TEXT_LENGTH, min_length=1)]
 
 
 def with_images(token: str, rows: list[dict[str, Any]]) -> list[PostResponse]:

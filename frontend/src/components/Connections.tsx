@@ -4,29 +4,22 @@ import {
   type Connection,
   deleteConnection,
   fetchConnections,
-  fetchMetaApp,
   fetchPosts,
   type Post,
-  setAutoPublish,
-  startMetaLogin,
 } from '../api.ts'
-import { MetaAppForm } from './MetaAppForm.tsx'
+import { ConnectInstagram } from './ConnectInstagram.tsx'
 import { PostCard } from './PostCard.tsx'
-
-const PLATFORMS = { facebook: 'Facebook', instagram: 'Instagram' }
 
 export function Connections({ agent }: { agent: Agent }) {
   const [connections, setConnections] = useState<Connection[]>()
-  const [hasApp, setHasApp] = useState(false)
   const [posts, setPosts] = useState<Post[]>([])
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
 
   const load = useCallback(
     () =>
-      Promise.all([fetchConnections(agent.id), fetchPosts(agent.id), fetchMetaApp()]).then(
-        ([loaded, loadedPosts, app]) => {
-          setHasApp(app !== null)
+      Promise.all([fetchConnections(agent.id), fetchPosts(agent.id)]).then(
+        ([loaded, loadedPosts]) => {
           setConnections(loaded)
           setPosts(loadedPosts)
         },
@@ -53,15 +46,8 @@ export function Connections({ agent }: { agent: Agent }) {
   }
 
   function handleDelete(connection: Connection) {
-    const name = `${PLATFORMS[connection.platform]}-Konto „${connection.account_name}“`
-    const question = `${name} trennen? Seine Beiträge verschwinden aus LAPS, bleiben aber online.`
+    const question = `Instagram-Konto „${connection.account_name}“ trennen? Seine Beiträge verschwinden aus LAPS, bleiben aber online.`
     if (window.confirm(question)) void run(() => deleteConnection(connection.id))
-  }
-
-  function handleAutoPublish(connection: Connection, enabled: boolean) {
-    const question = `${agent.name} darf dann auf „${connection.account_name}“ öffentlich posten, ohne dass jemand den Text vorher prüft. Einschalten?`
-    if (enabled && !window.confirm(question)) return
-    void run(() => setAutoPublish(connection.id, enabled))
   }
 
   if (!connections) {
@@ -86,8 +72,8 @@ export function Connections({ agent }: { agent: Agent }) {
       <section className="connections">
         <h2>Konten</h2>
         <p>
-          Hier legst du fest, wo {agent.name} posten darf. Instagram geht nur mit einem
-          professionellen Konto, das mit einer Facebook-Seite verknüpft ist.
+          Für diese Instagram-Konten schreibt {agent.name} Beiträge. Es muss ein professionelles
+          Konto sein (Business oder Creator).
         </p>
         {connections.length > 0 && (
           <ul className="files" aria-label="Konten">
@@ -95,23 +81,12 @@ export function Connections({ agent }: { agent: Agent }) {
               <li key={connection.id}>
                 <div>
                   <strong>{connection.account_name}</strong>
-                  <span>{PLATFORMS[connection.platform]}</span>
-                  {connection.platform === 'facebook' && (
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={connection.auto_publish}
-                        disabled={pending}
-                        onChange={(event) => handleAutoPublish(connection, event.target.checked)}
-                      />
-                      Ohne Freigabe posten
-                    </label>
-                  )}
+                  <span>Instagram</span>
                 </div>
                 <button
                   className="button quiet"
                   disabled={pending}
-                  aria-label={`${connection.account_name} auf ${PLATFORMS[connection.platform]} trennen`}
+                  aria-label={`${connection.account_name} trennen`}
                   onClick={() => handleDelete(connection)}
                 >
                   Trennen
@@ -121,24 +96,15 @@ export function Connections({ agent }: { agent: Agent }) {
           </ul>
         )}
         {error && <p role="alert">{error}</p>}
-        {hasApp && (
-          <button
-            className="button"
-            disabled={pending}
-            onClick={() => run(async () => window.location.assign(await startMetaLogin(agent.id)))}
-          >
-            Facebook und Instagram verbinden
-          </button>
-        )}
       </section>
-      {!hasApp && <MetaAppForm onSaved={load} />}
+      <ConnectInstagram agent={agent} onConnected={load} />
       {connections.length > 0 && (
         <section className="connections">
           <h2>Beiträge</h2>
           {posts.length === 0 && (
             <p>
               Noch keine Beiträge. Bitte {agent.name} im Chat darum, zum Beispiel: „Schreib einen
-              Facebook-Beitrag über unsere neuen Öffnungszeiten.“
+              Instagram-Beitrag über unsere neuen Öffnungszeiten.“
             </p>
           )}
           <ul className="posts" aria-label="Beiträge">
@@ -149,7 +115,6 @@ export function Connections({ agent }: { agent: Agent }) {
                   <PostCard
                     key={post.id}
                     post={post}
-                    platform={connection.platform}
                     accountName={connection.account_name}
                     onChanged={load}
                   />

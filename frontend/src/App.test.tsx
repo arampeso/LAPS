@@ -241,19 +241,18 @@ test('publishes a draft with the text on the page', async () => {
     error: null,
     link: null,
     created_at: '2026-12-24T12:00:00Z',
-    image_url: null,
+    image_url: '/bild.jpg',
   }
   vi.mocked(fetch).mockImplementation(
     respond(
       (path) => {
         if (path === '/api/agents/nova/connections') {
           return Response.json([
-            { id: 'page', platform: 'facebook', account_name: 'Muster', auto_publish: false },
-            { id: 'insta', platform: 'instagram', account_name: 'muster', auto_publish: false },
+            { id: 'page', account_name: 'muster' },
           ])
         }
         if (path === '/api/agents/nova/posts') {
-          return Response.json([post, { ...post, id: 'second', connection_id: 'insta' }])
+          return Response.json([post, { ...post, id: 'second', image_url: null }])
         }
         if (path === '/api/posts/post/publish') {
           post.status = 'published'
@@ -279,51 +278,27 @@ test('publishes a draft with the text on the page', async () => {
   expect(sentBody('POST')).toEqual({ text: 'Hallo Welt' })
 })
 
-test('sets up the app at Meta before accounts can be connected', async () => {
-  let app: object | null = null
+test('connects Instagram with a token', async () => {
+  const connections: object[] = []
   vi.mocked(fetch).mockImplementation(
     respond(
       (path, init) => {
-        if (path !== '/api/meta-app') return undefined
-        if (init?.method !== 'PUT') return Response.json(app)
-        app = { app_id: '12345', config_id: '' }
+        if (path !== '/api/agents/nova/connections') return undefined
+        if (init?.method !== 'POST') return Response.json(connections)
+        connections.push({ id: 'insta', account_name: 'muster' })
         return new Response(null, { status: 204 })
       },
       [NOVA],
     ),
   )
   renderApp('/team/nova/connections')
-  const form = within(await screen.findByRole('form', { name: 'Meta-App' }))
-  const connect = { name: 'Facebook und Instagram verbinden' }
-  expect(screen.queryByRole('button', connect)).toBeNull()
-  await userEvent.type(form.getByLabelText('App-ID'), '12345')
-  await userEvent.type(form.getByLabelText('App-Geheimcode'), 'secret')
-  await userEvent.click(form.getByRole('button', { name: 'Speichern' }))
-  expect(await screen.findByRole('button', connect)).toBeTruthy()
-  expect(sentBody('PUT')).toEqual({ app_id: '12345', config_id: '', app_secret: 'secret' })
-})
-
-test('only finishes a login at Meta that was started here', async () => {
-  const finish = vi.fn()
-  vi.mocked(fetch).mockImplementation(
-    respond(
-      (path) => {
-        if (path !== '/api/connections/meta') return undefined
-        finish()
-        return Response.json({ agent_id: 'nova' })
-      },
-      [NOVA],
-    ),
-  )
-  renderApp('/connections/meta?code=abc&state=foreign')
-  expect((await screen.findByRole('alert')).textContent).toContain('ungültig')
-  expect(finish).not.toHaveBeenCalled()
-  cleanup()
-
-  sessionStorage.setItem('laps-meta-state', 'mine')
-  renderApp('/connections/meta?code=abc&state=mine')
-  expect(await screen.findByRole('heading', { name: 'Konten' })).toBeTruthy()
-  expect(finish).toHaveBeenCalledOnce()
+  const token = await screen.findByLabelText<HTMLInputElement>('Zugangsschlüssel')
+  await userEvent.type(token, 'secret')
+  await userEvent.click(screen.getByRole('button', { name: 'Verbinden' }))
+  const accounts = await screen.findByRole('list', { name: 'Konten' })
+  expect(within(accounts).getByText('muster')).toBeTruthy()
+  expect(token.value).toBe('')
+  expect(sentBody('POST')).toEqual({ access_token: 'secret' })
 })
 
 test('uploads files and explains which one failed', async () => {

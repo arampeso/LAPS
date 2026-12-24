@@ -4,7 +4,6 @@ import { type Agent, type CurrentUser, fetchAgents, fetchCurrentUser, logout } f
 import { Layout } from './components/Layout.tsx'
 import { AgentPage } from './pages/AgentPage.tsx'
 import { CompanyPage } from './pages/CompanyPage.tsx'
-import { ConnectMetaPage } from './pages/ConnectMetaPage.tsx'
 import { KnowledgePage } from './pages/KnowledgePage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { NewAgentPage } from './pages/NewAgentPage.tsx'
@@ -81,7 +80,6 @@ export function App() {
             />
           }
         />
-        <Route path="connections/meta" element={<ConnectMetaPage />} />
         <Route path="team/neu" element={<NewAgentPage onSaved={handleAgentSaved} />} />
         <Route
           path="team/:agentId/:tab?"

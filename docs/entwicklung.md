@@ -8,7 +8,7 @@
 - `backend/`: Server mit FastAPI
   - `app/routes/`: Schnittstellen unter `/api`, eine Datei pro Thema
   - `app/ai/`: KI-Mitarbeiter, Anbieter, Embeddings und das Lesen von Dateien
-  - `app/social/`: Beiträge und die Anbindung an Meta
+  - `app/social/`: Beiträge und die Anbindung an Instagram
 - `supabase/migrations/`: Tabellen und Zugriffsregeln der Datenbank
 - `vercel.json`: Webseite und Server laufen gemeinsam auf Vercel, `/api` geht an den Server
 
@@ -41,14 +41,14 @@ KI-Mitarbeiter legt jede Firma selbst unter **Team** an, neuer Code ist dafür n
 
 ### Einmalig: Schlüssel für die Verschlüsselung
 
-Der Server verschlüsselt die API-Keys, die Geheimcodes der Meta-Apps und die Zugangstoken der Firmen mit `SETTINGS_ENCRYPTION_KEY`. Einen neuen Wert erzeugt:
+Der Server verschlüsselt die API-Keys und die Zugangsschlüssel für Instagram mit `SETTINGS_ENCRYPTION_KEY`. Einen neuen Wert erzeugt:
 
 ```sh
 cd backend
 uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Auf dem eigenen Rechner steht er in `backend/.env` (`SETTINGS_ENCRYPTION_KEY=...`), online in Vercel unter **Settings > Environment Variables** als **Sensitive** und nur für **Production**. Überall, wo dieselbe Datenbank genutzt wird, muss derselbe Wert stehen. Geht er verloren, müssen die Firmen API-Keys und Meta-App neu eintragen und ihre Konten neu verbinden. Er gehört nie ins Repository.
+Auf dem eigenen Rechner steht er in `backend/.env` (`SETTINGS_ENCRYPTION_KEY=...`), online in Vercel unter **Settings > Environment Variables** als **Sensitive** und nur für **Production**. Überall, wo dieselbe Datenbank genutzt wird, muss derselbe Wert stehen. Geht er verloren, müssen die Firmen API-Keys neu eintragen und ihre Konten neu verbinden. Er gehört nie ins Repository.
 
 ### API-Keys einer Firma
 
@@ -82,20 +82,22 @@ Der gesamte Text der hochgeladenen Dateien und jede Suche gehen an den Anbieter 
 
 Fragen, Verlauf und gefundene Textstellen gehen an den eingestellten Anbieter. LAPS speichert den Verlauf nicht.
 
-### Connections: Facebook und Instagram
+### Connections: Instagram
 
-Jeder KI-Mitarbeiter hat unter **Connections** eigene Konten. Im Chat schreibt er auf Wunsch Beiträge und legt sie dort als Entwurf ab. Ein Mensch gibt sie frei. Für Facebook-Seiten lässt sich **Ohne Freigabe posten** einschalten, dann geht höchstens ein Beitrag pro Antwort direkt online. Instagram braucht immer ein Bild, das ein Mensch hinzufügt.
+Jeder KI-Mitarbeiter hat unter **Connections** eigene Instagram-Konten. Im Chat schreibt er auf Wunsch Beiträge und legt sie dort als Entwurf ab. Ein Mensch fügt ein Bild hinzu und gibt sie frei. Nötig ist ein professionelles Konto (Business oder Creator), aber keine Facebook-Seite.
 
-Jede Firma richtet dafür einmalig ihre eigene App bei Meta ein und trägt sie auf der Webseite ein, unter **Connections** oder **Einstellungen**. In Vercel ist dafür nichts nötig:
+Meta verlangt dafür einmalig eine eigene App pro Firma. In Vercel ist nichts nötig:
 
-1. Auf <https://developers.facebook.com/apps> eine App für Unternehmen anlegen, mit Facebook Login, Pages API und Instagram API.
-2. Bei Facebook Login als gültige Weiterleitung `https://<Adresse der Webseite>/connections/meta` eintragen.
-3. App-ID und App-Geheimcode auf der Webseite eintragen. LAPS prüft beides bei Meta und speichert den Geheimcode verschlüsselt in `meta_apps`. Nutzt die App „Facebook Login for Business“, zusätzlich die Konfigurations-ID eintragen.
-4. Die App bei Meta auf „Live“ schalten. Vorher sehen nur Personen mit einer Rolle in der App die Beiträge.
+1. Bei Facebook anmelden, sich einmalig [als Entwickler registrieren](https://developers.facebook.com/async/registration) und dann [eine App anlegen](https://developers.facebook.com/apps/creation/), mit dem Anwendungsfall „Messaging und Content auf Instagram verwalten“.
+2. In der App **Anwendungsfälle > Anpassen > API setup with Unified login** öffnen und ein Business-Portfolio verknüpfen und eine Konfiguration erstellen.
+3. Dort unter **Zugriffstoken generieren** das Instagram-Konto als **Instagram-Tester** hinzufügen und die Einladung bei Instagram annehmen: **Einstellungen > Website permissions > Apps and websites > Tester Invites**.
+4. Einen Zugangsschlüssel mit `instagram_basic` und `instagram_content_publish` erzeugen und bei **Connections** einfügen. Meta zeigt ihn nur einmal an.
 
-Nötige Berechtigungen: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish`. Ohne Prüfung durch Meta funktionieren nur Konten von Personen, die in der App eine Rolle haben. Für alle anderen verlangt Meta eine App-Prüfung und eine Unternehmensverifizierung.
+Für eigene Konten ist keine App-Prüfung nötig. Eine Anmeldung per Knopf für Kunden bräuchte eine zentrale App mit Prüfung und Unternehmensverifizierung.
 
-Die Zugangstoken liegen verschlüsselt in `connections`, Bilder im privaten Bucket `post-images`. Meta bekommt für ein Bild einen Link, der nach einer Stunde abläuft. Antwortet Meta beim Veröffentlichen nicht eindeutig, bleibt der Beitrag auf „Unklar“ und wird nicht erneut gesendet, damit nichts doppelt erscheint.
+Die Zugangsschlüssel liegen verschlüsselt in `connections`, Bilder im privaten Bucket `post-images`. Läuft ein Schlüssel ab, meldet LAPS das beim Veröffentlichen, und ein neuer wird genauso eingefügt. Instagram bekommt für ein Bild einen Link, der nach einer Stunde abläuft. Antwortet Instagram beim Veröffentlichen nicht eindeutig, bleibt der Beitrag auf „Unklar“ und wird nicht erneut gesendet, damit nichts doppelt erscheint.
+
+Aus früheren Versionen stammen die Tabelle `meta_apps` und die Spalte `auto_publish` in `connections`. Der Code nutzt sie nicht mehr.
 
 ## Prüfen
 

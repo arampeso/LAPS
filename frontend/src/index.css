@@ -662,19 +662,6 @@ h2 {
   width: 100%;
 }
 
-.check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-}
-
-.check input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--ink);
-}
-
 .posts {
   display: grid;
   gap: 16px;

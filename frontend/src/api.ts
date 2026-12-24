@@ -51,16 +51,14 @@ export interface KnowledgeDocument {
 
 export interface Connection {
   id: string
-  platform: 'facebook' | 'instagram'
   account_name: string
-  auto_publish: boolean
 }
 
 export interface Post {
   id: string
   connection_id: string
   text: string
-  /** "publishing" also means that Meta gave no clear answer. */
+  /** "publishing" also means that Instagram gave no clear answer. */
   status: 'draft' | 'publishing' | 'published'
   error: string | null
   link: string | null
@@ -220,65 +218,13 @@ export function fetchConnections(agentId: string): Promise<Connection[]> {
   return request(`/api/agents/${agentId}/connections`)
 }
 
-export function setAutoPublish(id: string, enabled: boolean): Promise<Connection> {
-  return request(`/api/connections/${id}`, 'PATCH', { auto_publish: enabled })
-}
-
 export function deleteConnection(id: string): Promise<void> {
   return request(`/api/connections/${id}`, 'DELETE')
 }
 
-export interface MetaApp {
-  app_id: string
-  /** Only for apps with "Facebook Login for Business". */
-  config_id: string
-}
-
-/** Returns null if the company has none. The secret is never returned. */
-export function fetchMetaApp(): Promise<MetaApp | null> {
-  return request('/api/meta-app')
-}
-
-export function saveMetaApp(app: MetaApp, secret: string): Promise<void> {
-  return request('/api/meta-app', 'PUT', { ...app, app_secret: secret })
-}
-
-export function deleteMetaApp(): Promise<void> {
-  return request('/api/meta-app', 'DELETE')
-}
-
-/** Meta sends users back to this address after the login. */
-export function metaRedirect(): string {
-  return `${window.location.origin}/connections/meta`
-}
-
-const META_STATE = 'laps-meta-state'
-
-/** Returns the address of the login at Meta. */
-export async function startMetaLogin(agentId: string): Promise<string> {
-  const { url, state } = await request<{ url: string; state: string }>(
-    `/api/agents/${agentId}/connections/meta`,
-    'POST',
-    { redirect_uri: metaRedirect() },
-  )
-  sessionStorage.setItem(META_STATE, state)
-  return url
-}
-
-/** Returns the agent the login was for. */
-export async function finishMetaLogin(code: string | null, state: string | null): Promise<string> {
-  const expected = sessionStorage.getItem(META_STATE)
-  sessionStorage.removeItem(META_STATE)
-  // Only finishes a login that this tab started, so nobody can slip in a foreign account.
-  if (!state || state !== expected) {
-    throw new Error('Diese Anmeldung bei Meta ist ungültig. Bitte starte sie neu.')
-  }
-  if (!code) throw new Error('Die Anmeldung bei Meta wurde abgebrochen.')
-  const result = await request<{ agent_id: string }>('/api/connections/meta', 'POST', {
-    code,
-    state,
-  })
-  return result.agent_id
+/** Connects all Instagram accounts the access token of Meta was made for. */
+export function connectInstagram(agentId: string, accessToken: string): Promise<void> {
+  return request(`/api/agents/${agentId}/connections`, 'POST', { access_token: accessToken })
 }
 
 export function fetchPosts(agentId: string): Promise<Post[]> {

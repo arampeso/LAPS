@@ -26,9 +26,9 @@ def encrypt(secret: SecretStr) -> str:
     return _cipher().encrypt(secret.get_secret_value().encode()).decode()
 
 
-def decrypt(encrypted: str, max_age: int | None = None) -> SecretStr:
-    """Fails if the text was changed, made with another key or is older than max_age seconds."""
+def decrypt(encrypted: str) -> SecretStr:
+    """Fails if the text was changed or made with another key."""
     try:
-        return SecretStr(_cipher().decrypt(encrypted, ttl=max_age).decode())
+        return SecretStr(_cipher().decrypt(encrypted).decode())
     except InvalidToken:
         raise DecryptionError from None
