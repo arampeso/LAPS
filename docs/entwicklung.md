@@ -43,3 +43,16 @@ docker compose exec db createdb -U laps laps_test
 cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests && uv run pytest
 cd frontend && npm run lint && npm run build && npm test
 ```
+
+## Betrieb auf einem Server
+
+Das `Dockerfile` baut Frontend und Backend in ein Image. Beim Start bringt es die Datenbank auf den aktuellen Stand. Ein Hosting-Anbieter ist noch nicht gewählt, nötig sind dort:
+
+- PostgreSQL mit pgvector
+- HTTPS vor der Anwendung
+- `LAPS_DATABASE_URL` in der Form `postgresql+psycopg://…`
+- `PORT`, falls der Anbieter einen anderen Port als 8000 vorgibt
+
+`LAPS_COOKIE_SECURE` bleibt dort weg, damit das Anmelde-Cookie nur über HTTPS gesendet wird. `compose.yaml` ist nur für den eigenen Rechner gedacht.
+
+Vor dem Betrieb im Internet fehlt noch eine Begrenzung der Anmeldeversuche.

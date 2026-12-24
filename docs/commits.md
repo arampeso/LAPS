@@ -4,6 +4,14 @@ Jeder Commit erhält hier einen Eintrag, der im selben Commit ergänzt wird. Neu
 
 Ein Commit kann seinen eigenen Hash nicht enthalten. Einträge werden deshalb über Datum und Titel zugeordnet.
 
+## 2026-12-24: feat(betrieb): Start mit Docker und gemeinsames Image
+
+- **Was:** `Dockerfile` baut Frontend und Backend in ein Image, `compose.yaml` startet es lokal mit PostgreSQL. Das Backend liefert dafür das gebaute Frontend aus. README und `docs/entwicklung.md` beschreiben Start und Betrieb.
+- **Warum:** Das Dashboard soll sich ohne Einrichtung von Python und Node.js starten und später online stellen lassen.
+- **Warum so:** Ein Image unter einer Adresse reicht für Frontend und API, das Anmelde-Cookie funktioniert ohne weitere Freigaben. Die Datenbank nutzt schon das Image mit pgvector, damit sie später nicht gewechselt werden muss.
+- **Alternativen:** uv aus dem Image von ghcr.io kopieren: verworfen, weil der Download beim Testen scheiterte. uv wird stattdessen über pip installiert.
+- **Auswirkungen:** Neue Einstellung `LAPS_FRONTEND_DIR`. `compose.yaml` ist nur für den eigenen Rechner gedacht. Ein Hosting-Anbieter ist noch nicht gewählt.
+
 ## 2026-12-24: feat(frontend): Leeres Dashboard mit Anmeldung und Navigation
 
 - **Was:** Web-App mit Anmeldeseite, Navigation und den Seiten Team, Wissen und Einstellungen. Team und Wissen sind noch leer, die Einstellungen zeigen Firma und Benutzer. `docs/entwicklung.md` beschreibt Aufbau, Start und Tests.
