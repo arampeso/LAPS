@@ -67,3 +67,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Benutzer melden sich über Supabase Auth im Projekt LAPS2 an, Firmen und Profile liegen dort in der Datenbank. Der Server liefert unter `/api/me` Name und Firma. Die eigene Anmeldung mit SQLAlchemy, Alembic und pwdlib entfällt, neu ist `supabase-js` im Frontend.
 
 **Warum so:** Der Projektinhaber möchte Login und Datenbank über Supabase betreiben. Der Server reicht das Token des Benutzers weiter und braucht dadurch weder Datenbank-Passwort noch geheimen Schlüssel. Die Zugriffsregeln der Datenbank trennen die Firmen auch dann, wenn im Server ein Fehler steckt. Die Webseite meldet sich direkt bei Supabase an, damit dessen Begrenzung der Anmeldeversuche pro IP-Adresse greift.
+
+## 2026-12-24: feat(betrieb): Hosting auf Vercel vorbereiten
+
+**Was:** `vercel.json` stellt Webseite und Server gemeinsam unter einer Adresse bereit. `Dockerfile` und `compose.yaml` entfallen. README und `docs/entwicklung.md` beschreiben Aufbau, Start, Zugänge und Hosting.
+
+**Warum so:** Der Projektinhaber hat sich für Vercel entschieden. Vercel baut beide Teile selbst, und eine eigene Datenbank im Container ist mit Supabase nicht mehr nötig. Genutzt wird Vercel Services, weil Webseite und Server so ihre eigenen Abhängigkeiten behalten. Die Funktion ist bei Vercel noch in der Beta-Phase.
