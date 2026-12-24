@@ -15,11 +15,11 @@ def mock_supabase(
 ) -> list[dict[str, Any]]:
     calls: list[dict[str, Any]] = []
 
-    def get(url: str, **kwargs: Any) -> httpx.Response:
+    def request(method: str, url: str, **kwargs: Any) -> httpx.Response:
         calls.append(kwargs)
-        return httpx.Response(status_code, json=body, request=httpx.Request("GET", url))
+        return httpx.Response(status_code, json=body, request=httpx.Request(method, url))
 
-    monkeypatch.setattr("app.main.httpx.get", get)
+    monkeypatch.setattr("app.main.httpx.request", request)
     return calls
 
 
@@ -49,8 +49,8 @@ def test_passes_on_failures(
 
 
 def test_reports_unreachable_supabase(monkeypatch: pytest.MonkeyPatch) -> None:
-    def get(url: str, **kwargs: Any) -> httpx.Response:
+    def request(method: str, url: str, **kwargs: Any) -> httpx.Response:
         raise httpx.ConnectError("offline")
 
-    monkeypatch.setattr("app.main.httpx.get", get)
+    monkeypatch.setattr("app.main.httpx.request", request)
     assert client.get("/api/me", headers=HEADERS).status_code == 502

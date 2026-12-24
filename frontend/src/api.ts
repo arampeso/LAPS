@@ -6,6 +6,16 @@ export interface CurrentUser {
   company_name: string
 }
 
+export interface Company {
+  name: string
+  industry: string
+  description: string
+  address: string
+  website: string
+  email: string
+  phone: string
+}
+
 export const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -32,6 +42,37 @@ export async function fetchCurrentUser(): Promise<CurrentUser | null> {
   }
   if (!response.ok) throw new Error(UNREACHABLE)
   return { ...(await response.json()), email: data.session.user.email }
+}
+
+async function requestCompany(init?: RequestInit): Promise<Company> {
+  const { data } = await supabase.auth.getSession()
+  let response: Response
+  try {
+    response = await fetch('/api/company', {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${data.session?.access_token}`,
+      },
+    })
+  } catch {
+    throw new Error(UNREACHABLE)
+  }
+  if (response.status === 401) {
+    throw new Error('Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.')
+  }
+  if (response.status === 409) throw new Error('Eine Firma mit diesem Namen gibt es schon.')
+  if (response.status === 422) throw new Error('Bitte prüfe deine Eingaben.')
+  if (!response.ok) throw new Error(UNREACHABLE)
+  return response.json()
+}
+
+export function fetchCompany(): Promise<Company> {
+  return requestCompany()
+}
+
+export function saveCompany(company: Company): Promise<Company> {
+  return requestCompany({ method: 'PUT', body: JSON.stringify(company) })
 }
 
 export async function login(email: string, password: string): Promise<void> {

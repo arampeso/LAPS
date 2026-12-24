@@ -51,7 +51,7 @@ export function App() {
     <Routes>
       <Route element={<Layout user={user} onLogout={handleLogout} />}>
         <Route index element={<TeamPage companyName={user.company_name} />} />
-        <Route path="unternehmen" element={<CompanyPage companyName={user.company_name} />} />
+        <Route path="unternehmen" element={<CompanyPage onSaved={loadUser} />} />
         <Route path="wissen" element={<KnowledgePage />} />
         <Route path="einstellungen" element={<SettingsPage user={user} />} />
         <Route path="*" element={<Navigate to="/" replace />} />

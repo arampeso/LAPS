@@ -97,3 +97,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Neue Seite „Unternehmen“ mit Feldern für Firmenname, Branche, Kurzbeschreibung, Adresse, Webseite, E-Mail-Adresse und Telefon. Die Eingaben werden noch nicht gespeichert, darauf weist die Seite hin.
 
 **Warum so:** Der Projektinhaber möchte die Seite schon sehen, das Speichern soll später folgen. Dafür sind zuerst neue Felder in der Datenbank nötig. Einen Speichern-Knopf gibt es deshalb noch nicht, denn er könnte nichts tun. Der Firmenname ist aus der Anmeldung vorausgefüllt.
+
+## 2026-12-24: feat(unternehmen): Unternehmensdaten speichern
+
+**Was:** Die Seite „Unternehmen“ lädt und speichert Firmenname, Branche, Kurzbeschreibung, Adresse, Webseite, E-Mail-Adresse und Telefon. Neu sind `/api/company` im Backend und eine Migration mit den Feldern und der Zugriffsregel zum Ändern. Die Migration ist in LAPS2 schon ausgeführt.
+
+**Warum so:** Die Angaben sollen erhalten bleiben. Das Backend ermittelt die Firma aus der Anmeldung und nie aus der Anfrage, und die Zugriffsregel der Datenbank sperrt fremde Firmen zusätzlich. Jeder Benutzer darf die Daten seiner Firma ändern, weil es noch keine Rollen gibt. Die Längen sind auch in der Datenbank begrenzt, da die Webseite Supabase grundsätzlich direkt erreichen kann.

@@ -73,14 +73,28 @@ test('navigates between pages and logs out', async () => {
   expect(await screen.findByRole('heading', { name: 'Anmelden' })).toBeTruthy()
 })
 
-test('shows the company fields without saving them', async () => {
+test('edits the company details', async () => {
+  const company = {
+    name: 'Musterfirma',
+    industry: 'Handel',
+    description: '',
+    address: '',
+    website: '',
+    email: '',
+    phone: '',
+  }
+  vi.mocked(fetch).mockImplementation(async (path, init) => {
+    if (path === '/api/me') return Response.json(PROFILE)
+    return Response.json(init?.body ? JSON.parse(String(init.body)) : company)
+  })
   renderApp()
   await userEvent.click(await screen.findByRole('link', { name: 'Unternehmen' }))
-  expect(screen.getByLabelText<HTMLInputElement>('Firmenname').value).toBe('Musterfirma')
+  expect((await screen.findByLabelText<HTMLInputElement>('Branche')).value).toBe('Handel')
   await userEvent.type(screen.getByLabelText('Adresse'), 'Musterweg 1')
-  expect(screen.getByLabelText<HTMLTextAreaElement>('Adresse').value).toBe('Musterweg 1')
-  expect(screen.getByText('Deine Eingaben werden noch nicht gespeichert.')).toBeTruthy()
-  expect(fetch).toHaveBeenCalledTimes(1)
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  expect(await screen.findByText('Gespeichert.')).toBeTruthy()
+  const save = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'PUT')
+  expect(JSON.parse(String(save?.[1]?.body))).toEqual({ ...company, address: 'Musterweg 1' })
 })
 
 test('offers a retry when the server is unreachable', async () => {
