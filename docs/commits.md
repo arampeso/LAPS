@@ -169,3 +169,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Die Meldung zu `SETTINGS_ENCRYPTION_KEY` sagt jetzt, ob der Wert fehlt oder ungültig ist, und nennt dann seine Länge. Leerzeichen am Rand stören nicht mehr. `docs/entwicklung.md` weist darauf hin, dass der Wert in Vercel zum Projekt gehören muss.
 
 **Warum so:** Beim Einrichten stand immer „fehlt“, auch wenn ein falscher Wert eingetragen war. Das machte die Suche schwer. Der Wert selbst erscheint nie in der Meldung. In Vercel war er als geteilte Variable des Teams angelegt, und solche Variablen erreichen ein Projekt erst, wenn sie damit verknüpft sind.
+
+## 2026-12-24: feat(wissen): Inhalt der Dateien ansehen
+
+**Was:** Neben jeder Datei unter „Eigenes Wissen“ und „Wissen“ steht der Knopf „Ansehen“. Er klappt den Text auf, den LAPS aus der Datei gelesen hat. Auf dem Handy stehen die Knöpfe unter dem Dateinamen.
+
+**Warum so:** Der Projektinhaber möchte sehen, was er den KI-Mitarbeitern gibt. Gezeigt wird der gespeicherte Text, weil genau ihn die KI-Mitarbeiter kennen und LAPS die Originaldatei nicht aufbewahrt. So fällt auch auf, wenn eine Datei schlecht gelesen wurde. Wer was sehen darf, entscheiden weiter die Zugriffsregeln der Datenbank. Offen: Originaldateien speichern und herunterladen.

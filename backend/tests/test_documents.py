@@ -130,3 +130,28 @@ def test_requires_login() -> None:
     anonymous = TestClient(app)
     assert anonymous.get("/api/documents").status_code == 401
     assert anonymous.post("/api/documents", files={"file": ("a.txt", b"x")}).status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("parts", "status_code"), [([{"content": "Eins. "}, {"content": "Zwei."}], 200), ([], 404)]
+)
+def test_shows_the_text_of_a_file(
+    monkeypatch: pytest.MonkeyPatch, parts: list[dict[str, str]], status_code: int
+) -> None:
+    def request(method: str, url: str, **kwargs: Any) -> httpx.Response:
+        assert url.endswith("/document_parts")
+        assert kwargs["params"]["document_id"] == f"eq.{AGENT['id']}"
+        assert kwargs["params"]["order"] == "part"
+        # Row level security decides with the token of the user what can be read.
+        assert kwargs["headers"]["Authorization"] == "Bearer token-of-mia"
+        return httpx.Response(200, json=parts, request=httpx.Request(method, url))
+
+    monkeypatch.setattr("httpx.request", request)
+    response = client.get(f"/api/documents/{AGENT['id']}/text")
+    assert response.status_code == status_code
+    if parts:
+        assert response.json() == {"text": "Eins. Zwei."}
+
+
+def test_shows_no_text_without_login() -> None:
+    assert TestClient(app).get(f"/api/documents/{AGENT['id']}/text").status_code == 401

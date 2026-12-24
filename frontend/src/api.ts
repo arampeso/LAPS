@@ -210,6 +210,11 @@ export function uploadDocument(file: File, agentId?: string): Promise<KnowledgeD
   return request(documentsPath(agentId), 'POST', form)
 }
 
+/** Returns the text the agents know from this file. */
+export async function fetchDocumentText(id: string): Promise<string> {
+  return (await request<{ text: string }>(`/api/documents/${id}/text`)).text
+}
+
 export function deleteDocument(id: string): Promise<void> {
   return request(`/api/documents/${id}`, 'DELETE')
 }

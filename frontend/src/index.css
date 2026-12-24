@@ -648,6 +648,28 @@ h2 {
   color: var(--muted);
 }
 
+.file-text {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+}
+
+.file-text p {
+  color: var(--muted);
+}
+
+.file-text pre {
+  max-height: 60vh;
+  margin: 0;
+  padding: 16px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  font: inherit;
+  white-space: pre-wrap;
+}
+
 /* Connections and posts */
 
 .connections {
@@ -784,6 +806,10 @@ h2 {
 }
 
 @media (max-width: 760px) {
+  .files li {
+    grid-template-columns: 1fr;
+  }
+
   .login {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;

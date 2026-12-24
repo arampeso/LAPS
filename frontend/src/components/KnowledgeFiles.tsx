@@ -2,6 +2,7 @@ import { type ChangeEvent, useCallback, useEffect, useState } from 'react'
 import {
   deleteDocument,
   fetchDocuments,
+  fetchDocumentText,
   type KnowledgeDocument,
   uploadDocument,
 } from '../api.ts'
@@ -24,6 +25,7 @@ export function KnowledgeFiles({ agentId, description }: Props) {
   const [documents, setDocuments] = useState<KnowledgeDocument[]>()
   const [errors, setErrors] = useState<string[]>([])
   const [uploading, setUploading] = useState('')
+  const [opened, setOpened] = useState<{ id: string; text: string }>()
 
   const load = useCallback(
     () => fetchDocuments(agentId).then(setDocuments, (reason: Error) => setErrors([reason.message])),
@@ -53,6 +55,16 @@ export function KnowledgeFiles({ agentId, description }: Props) {
     setUploading('')
     setErrors(failed)
     await load()
+  }
+
+  async function handleOpen(id: string) {
+    if (opened?.id === id) return setOpened(undefined)
+    setErrors([])
+    try {
+      setOpened({ id, text: await fetchDocumentText(id) })
+    } catch (reason) {
+      setErrors([(reason as Error).message])
+    }
   }
 
   async function handleDelete(document: KnowledgeDocument) {
@@ -117,13 +129,30 @@ export function KnowledgeFiles({ agentId, description }: Props) {
                   {new Date(document.created_at).toLocaleDateString('de-DE')}
                 </span>
               </div>
-              <button
-                className="button quiet"
-                aria-label={`${document.name} löschen`}
-                onClick={() => handleDelete(document)}
-              >
-                Löschen
-              </button>
+              <div className="actions">
+                <button
+                  className="button quiet"
+                  aria-expanded={opened?.id === document.id}
+                  aria-label={`${document.name} ansehen`}
+                  onClick={() => handleOpen(document.id)}
+                >
+                  {opened?.id === document.id ? 'Schließen' : 'Ansehen'}
+                </button>
+                <button
+                  className="button quiet"
+                  aria-label={`${document.name} löschen`}
+                  onClick={() => handleDelete(document)}
+                >
+                  Löschen
+                </button>
+              </div>
+              {opened?.id === document.id && (
+                <section className="file-text" aria-label={`Inhalt von ${document.name}`}>
+                  <p>Das ist der Text, den LAPS aus der Datei gelesen hat.</p>
+                  {/* Can be focused, so the keyboard can scroll it. */}
+                  <pre tabIndex={0}>{opened.text}</pre>
+                </section>
+              )}
             </li>
           ))}
         </ul>

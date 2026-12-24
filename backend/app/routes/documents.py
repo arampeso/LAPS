@@ -22,6 +22,10 @@ class DocumentResponse(BaseModel):
     created_at: datetime
 
 
+class DocumentText(BaseModel):
+    text: str
+
+
 @router.get("/api/documents")
 def read_documents(token: Token, agent_id: UUID | None = None) -> list[DocumentResponse]:
     """The own files of an agent, or without one those of the whole company."""
@@ -72,6 +76,20 @@ def upload_document(
     # One batch more than the file needs, in case older files are still waiting.
     embed_missing(token, max_batches=len(parts) // BATCH_SIZE + 2)
     return DocumentResponse.model_validate(rows[0])
+
+
+@router.get("/api/documents/{document_id}/text")
+def read_text(document_id: UUID, token: Token) -> DocumentText:
+    """The text the agents know. The original file is not stored."""
+    rows = query_supabase(
+        token,
+        "GET",
+        "document_parts",
+        {"select": "content", "document_id": f"eq.{document_id}", "order": "part"},
+    )
+    if not rows:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Diese Datei gibt es nicht mehr.")
+    return DocumentText(text="".join(row["content"] for row in rows))
 
 
 @router.delete("/api/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)

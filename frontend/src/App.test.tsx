@@ -306,6 +306,7 @@ test('uploads files and explains which one failed', async () => {
   const upload = vi.fn()
   vi.mocked(fetch).mockImplementation(async (path, init) => {
     if (!String(path).startsWith('/api/documents')) return respond(undefined, [NOVA])(path, init)
+    if (path === '/api/documents/preise.txt/text') return Response.json({ text: 'Hallo' })
     if (init?.method !== 'POST') return Response.json(stored)
     upload(path)
     const { name, size } = (init.body as FormData).get('file') as File
@@ -323,6 +324,12 @@ test('uploads files and explains which one failed', async () => {
   expect(await screen.findByRole('button', { name: 'preise.txt löschen' })).toBeTruthy()
   expect(screen.getByRole('alert').textContent).toBe('scan.pdf: Kein Text.')
   expect(upload).toHaveBeenCalledWith('/api/documents?agent_id=nova')
+
+  const view = screen.getByRole('button', { name: 'preise.txt ansehen' })
+  await userEvent.click(view)
+  expect(await screen.findByText('Hallo')).toBeTruthy()
+  await userEvent.click(view)
+  expect(screen.queryByText('Hallo')).toBeNull()
 })
 
 test('offers a retry when the server is unreachable', async () => {
