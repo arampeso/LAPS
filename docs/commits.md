@@ -79,3 +79,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** `docs/entwicklung.md` erklärt, wer das Vercel-Projekt besitzen und Pull Requests übernehmen muss.
 
 **Warum so:** Vercel prüft im Hobby-Tarif bei privaten Repositorys den Autor des Commits. Bei einem Merge-Commit ist das die Person, die den Pull Request übernimmt.
+
+## 2026-12-24: docs(betrieb): Hinweis zu Vercel an öffentliches Repository anpassen
+
+**Was:** Der Abschnitt „Online stellen“ verlangt keinen Merge durch den Repository-Besitzer mehr.
+
+**Warum so:** Das Repository ist jetzt öffentlich. Die Prüfung des Commit-Autors im Hobby-Tarif von Vercel gilt nur für private Repositorys.
