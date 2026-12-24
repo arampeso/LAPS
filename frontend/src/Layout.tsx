@@ -17,7 +17,7 @@ export function Layout({ agents, user, onLogout }: Props) {
   return (
     <div className="layout">
       <header className="sidebar">
-        <p className="brand">LAPS</p>
+        <p className="brand">{user.company_name}</p>
         <nav aria-label="Hauptnavigation">
           <NavLink to="/" end>
             Team
@@ -40,7 +40,6 @@ export function Layout({ agents, user, onLogout }: Props) {
         <div className="account">
           <p>
             <strong>{user.name}</strong>
-            <span>{user.company_name}</span>
           </p>
           <button className="button quiet" onClick={onLogout}>
             Abmelden

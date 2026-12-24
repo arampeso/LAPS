@@ -122,6 +122,16 @@ test('edits the company details', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
   expect(await screen.findByText('Gespeichert.')).toBeTruthy()
   expect(sentBody('PUT')).toEqual({ ...company, address: 'Musterweg 1' })
+
+  // A new name also shows up at the top of the menu.
+  vi.mocked(fetch).mockImplementation(
+    respond((path) => {
+      if (path === '/api/me') return Response.json({ ...PROFILE, company_name: 'Neue Firma' })
+      if (path === '/api/company') return Response.json({ ...company, name: 'Neue Firma' })
+    }),
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  expect(await within(screen.getByRole('banner')).findByText('Neue Firma')).toBeTruthy()
 })
 
 test('chats and keeps the question when the model fails', async () => {

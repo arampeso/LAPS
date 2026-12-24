@@ -235,15 +235,6 @@ h2 {
   padding: 0 12px;
 }
 
-.account strong,
-.account span {
-  display: block;
-}
-
-.account span {
-  color: var(--muted);
-}
-
 .content {
   display: flex;
   flex-direction: column;
@@ -429,6 +420,7 @@ h2 {
   color: var(--error);
 }
 
+.details a,
 .agent-form a {
   color: inherit;
 }

@@ -127,3 +127,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Firmen legen unter „Team“ beliebig viele KI-Mitarbeiter an, jeder erscheint dort als Block. Jeder hat Name, Aufgabe, Anweisungen, Modell, Chat und eigenes Wissen, dazu kennen alle das Firmenwissen. Die Einstellungen enthalten jetzt einen API-Key pro Anbieter. Neu sind zwei Migrationen: Die erste legt `agents` und `api_keys` an und ist in LAPS2 schon ausgeführt. Die zweite entfernt die alte Tabelle `agent_settings`, sobald diese Version online ist. Die README nennt die Webseite und erklärt LAPS kurz.
 
 **Warum so:** Bisher war alles fest auf Nova gebaut. Als Einträge in der Datenbank brauchen neue KI-Mitarbeiter keinen neuen Code, Nova ist nur noch der erste davon. Die Keys gehören zur Firma, damit sie nicht für jeden KI-Mitarbeiter neu eingetragen werden müssen. Welches Wissen ein KI-Mitarbeiter sieht, entscheidet die Datenbank und nicht das Modell. Die Grundregeln bleiben fest im Code, eigene Anweisungen kommen nur dazu. Die alte Tabelle wird erst nachträglich entfernt, damit die vorherige Version bis zur Veröffentlichung weiterläuft. Offen: Rollen, gespeicherte Chatverläufe und lokale Modelle pro KI-Mitarbeiter.
+
+## 2026-12-24: feat(frontend): Firmenname oben im Menü
+
+**Was:** Oben links steht der Firmenname statt „LAPS“, unten links nur noch der Name des Benutzers. In den Einstellungen führt ein Link „Ändern“ zur Seite „Unternehmen“.
+
+**Warum so:** Der Projektinhaber möchte dort den Namen sehen, den die Firma selbst festlegt. Geändert wird er weiter nur auf der Seite „Unternehmen“, damit es eine einzige Stelle dafür gibt. Unten entfällt er, weil er sonst doppelt im Menü stünde. Die Anmeldeseite zeigt weiter „LAPS“, denn vor der Anmeldung ist die Firma nicht bekannt.
