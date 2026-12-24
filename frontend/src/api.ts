@@ -21,6 +21,20 @@ export interface ChatMessage {
   content: string
 }
 
+export type Provider = 'openai' | 'anthropic' | 'google' | 'mistral'
+
+export interface AgentSettings {
+  provider: Provider
+  model: string
+}
+
+export interface KnowledgeDocument {
+  id: string
+  name: string
+  size: number
+  created_at: string
+}
+
 export const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -85,6 +99,69 @@ export function saveCompany(company: Company): Promise<Company> {
   return requestCompany({ method: 'PUT', body: JSON.stringify(company) })
 }
 
+/** Returns the server's explanation for an error, if there is one. */
+async function readDetail(response: Response): Promise<string | undefined> {
+  const body = await response.json().catch(() => null)
+  return typeof body?.detail === 'string' ? body.detail : undefined
+}
+
+async function request<T>(path: string, method = 'GET', body?: object): Promise<T> {
+  const { data } = await supabase.auth.getSession()
+  if (!data.session) throw new Error(LOGGED_OUT)
+  const isFile = body instanceof FormData
+  let response: Response
+  try {
+    response = await fetch(path, {
+      method,
+      headers: {
+        Authorization: `Bearer ${data.session.access_token}`,
+        // For files the browser sets the type itself.
+        ...(body && !isFile && { 'Content-Type': 'application/json' }),
+      },
+      body: isFile ? body : body && JSON.stringify(body),
+    })
+  } catch {
+    throw new Error(UNREACHABLE)
+  }
+  if (response.status === 401) throw new Error(LOGGED_OUT)
+  if (!response.ok) {
+    const fallback = response.status === 422 ? 'Bitte prüfe deine Eingaben.' : UNREACHABLE
+    throw new Error((await readDetail(response)) ?? fallback)
+  }
+  return response.status === 204 ? (undefined as T) : response.json()
+}
+
+export function fetchAgent(): Promise<AgentSettings | null> {
+  return request('/api/agent')
+}
+
+/** Without a key, the server uses the stored one. */
+export function fetchModels(provider: Provider, apiKey: string): Promise<string[]> {
+  return request('/api/agent/models', 'POST', { provider, api_key: apiKey || null })
+}
+
+export function saveAgent(settings: AgentSettings, apiKey: string): Promise<AgentSettings> {
+  return request('/api/agent', 'PUT', { ...settings, api_key: apiKey || null })
+}
+
+export function deleteAgent(): Promise<void> {
+  return request('/api/agent', 'DELETE')
+}
+
+export function fetchDocuments(): Promise<KnowledgeDocument[]> {
+  return request('/api/documents')
+}
+
+export function uploadDocument(file: File): Promise<KnowledgeDocument> {
+  const form = new FormData()
+  form.append('file', file)
+  return request('/api/documents', 'POST', form)
+}
+
+export function deleteDocument(id: string): Promise<void> {
+  return request(`/api/documents/${id}`, 'DELETE')
+}
+
 /** Calls onAnswer with the whole answer so far whenever a new piece arrives. */
 export async function streamChat(
   messages: ChatMessage[],
@@ -105,8 +182,8 @@ export async function streamChat(
       body: JSON.stringify({ messages: messages.slice(-11) }),
     })
     if (response.status === 401) throw new ChatError(LOGGED_OUT)
-    if (response.status === 503) throw new ChatError('Der Chat ist noch nicht eingerichtet.')
-    if (!response.ok || !response.body) throw new ChatError(NO_ANSWER)
+    if (!response.ok) throw new ChatError((await readDetail(response)) ?? NO_ANSWER)
+    if (!response.body) throw new ChatError(NO_ANSWER)
 
     const reader = response.body.getReader()
     const decoder = new TextDecoder()

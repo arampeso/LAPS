@@ -30,24 +30,41 @@ npm run dev
 
 Die Seite läuft dann unter <http://localhost:5173> und nutzt die Daten aus LAPS2.
 
-## Chat einrichten
+## Nova einrichten
 
-Der Chat nutzt jeden Anbieter mit OpenAI-kompatibler API. Das Backend liest dafür drei Umgebungsvariablen:
+Nova ist der KI-Agent im Menü. Er ist mit LangChain gebaut, das intern LangGraph nutzt.
 
-- `LLM_BASE_URL`: Adresse der API, meist mit `/v1` am Ende
-- `LLM_MODEL`: Name des Modells
-- `LLM_API_KEY`: geheimer Schlüssel, bei Ollama nicht nötig
+### Einmalig: Schlüssel für die Verschlüsselung
 
-Lokal mit Ollama (Standard-Port 11434):
+Der Server verschlüsselt die API-Keys der Firmen mit `SETTINGS_ENCRYPTION_KEY`. Einen neuen Wert erzeugt:
+
+```sh
+cd backend
+uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Auf dem eigenen Rechner steht er in `backend/.env` (`SETTINGS_ENCRYPTION_KEY=...`), online in Vercel unter **Settings > Environment Variables** als **Sensitive** und nur für **Production**. Überall, wo dieselbe Datenbank genutzt wird, muss derselbe Wert stehen. Geht er verloren, müssen die Firmen ihre API-Keys neu eintragen. Er gehört nie ins Repository.
+
+### API-Key einer Firma
+
+Unter **Einstellungen > KI-Agent Nova** Anbieter wählen, API-Key eintragen, **Modelle laden**, Modell wählen und speichern. Der Key gilt für die ganze Firma. Möglich sind OpenAI, Anthropic, Google und Mistral. Beim Anbieter ein Ausgabenlimit setzen, denn die App begrenzt die Zahl der Anfragen pro Benutzer noch nicht.
+
+### Ohne eigenen API-Key, zum Beispiel lokal mit Ollama
+
+Firmen ohne eigenen Key nutzen das Modell aus `LLM_BASE_URL`, `LLM_MODEL` und `LLM_API_KEY`, falls diese gesetzt sind. Jeder Anbieter mit OpenAI-kompatibler API passt. Mit Ollama (Standard-Port 11434):
 
 ```sh
 cd backend
 LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen3:4b-instruct uv run uvicorn app.main:app --reload
 ```
 
-Online stehen die Werte in Vercel unter **Settings > Environment Variables**, der Schlüssel als **Sensitive** und nur für **Production**. Er gehört nie ins Repository, in `frontend/` oder in eine Variable mit `VITE_`, denn diese Werte sind öffentlich. Beim Anbieter ein Ausgabenlimit setzen, denn die App begrenzt die Zahl der Anfragen pro Benutzer noch nicht.
+### Wissen
 
-Fragen und Verlauf gehen an den eingestellten Anbieter. LAPS speichert sie nicht.
+Unter **Wissen** lassen sich PDF, Word (.docx), Excel (.xlsx), TXT, MD und CSV bis 4 MB hochladen, denn Vercel nimmt höchstens 4,5 MB pro Anfrage an. Gespeichert wird nur der Text, nicht die Datei selbst. Eingescannte Seiten ohne Text gehen nicht.
+
+Zu jeder Frage sucht der Server passende Textstellen und gibt sie dem Modell mit. Zusätzlich kann Nova selbst suchen und ganze Dateien lesen. Gesucht wird nach Wörtern, nicht nach Bedeutung.
+
+Fragen, Verlauf und gefundene Textstellen gehen an den eingestellten Anbieter. LAPS speichert den Verlauf nicht.
 
 ## Prüfen
 
@@ -76,7 +93,7 @@ Jede Änderung kommt als neue Datei nach `supabase/migrations/` und wird unter d
 
 ## Online stellen
 
-Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen braucht nur der Chat.
+Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen braucht nur Nova.
 
 Das Vercel-Projekt muss der Besitzer des Repositorys anlegen, solange es zu einem persönlichen GitHub-Konto gehört. Das Repository ist öffentlich. Würde es wieder privat, veröffentlicht Vercel im Hobby-Tarif nur Commits des Besitzers.
 

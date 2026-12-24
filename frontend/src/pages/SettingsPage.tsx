@@ -1,4 +1,5 @@
 import type { CurrentUser } from '../api.ts'
+import { AgentForm } from './AgentForm.tsx'
 
 export function SettingsPage({ user }: { user: CurrentUser }) {
   return (
@@ -12,6 +13,7 @@ export function SettingsPage({ user }: { user: CurrentUser }) {
         <dt>E-Mail-Adresse</dt>
         <dd>{user.email}</dd>
       </dl>
+      <AgentForm />
     </>
   )
 }

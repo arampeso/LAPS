@@ -32,7 +32,7 @@ def mock_supabase(
         code = patch_status if method == "PATCH" else 200
         return httpx.Response(code, json=body, request=httpx.Request(method, url))
 
-    monkeypatch.setattr("app.main.httpx.request", request)
+    monkeypatch.setattr("httpx.request", request)
     return calls
 
 

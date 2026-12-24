@@ -64,6 +64,9 @@ test.each([
 })
 
 test('navigates between pages and logs out', async () => {
+  vi.mocked(fetch).mockImplementation(async (path) =>
+    Response.json(path === '/api/me' ? PROFILE : path === '/api/documents' ? [] : null),
+  )
   renderApp()
   await userEvent.click(await screen.findByRole('link', { name: 'Wissen' }))
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Wissen')
@@ -103,7 +106,7 @@ test('chats and keeps the question when the model fails', async () => {
     path === '/api/me' ? Response.json(PROFILE) : answers.shift()!,
   )
   renderApp()
-  await userEvent.click(await screen.findByRole('link', { name: 'Chat' }))
+  await userEvent.click(await screen.findByRole('link', { name: 'Nova' }))
   const input = screen.getByLabelText<HTMLTextAreaElement>('Deine Nachricht')
   await userEvent.type(input, 'Hallo{Enter}')
   expect(await screen.findByText('Guten Tag')).toBeTruthy()
@@ -111,6 +114,52 @@ test('chats and keeps the question when the model fails', async () => {
   expect((await screen.findByRole('alert')).textContent).toContain('antwortet gerade nicht')
   expect(input.value).toBe('Und jetzt?')
   expect(screen.getByText('Guten Tag')).toBeTruthy()
+})
+
+test('sets up the agent with an API key', async () => {
+  vi.mocked(fetch).mockImplementation(async (path, init) => {
+    if (path === '/api/me') return Response.json(PROFILE)
+    if (path === '/api/agent/models') return Response.json(['model-a', 'model-b'])
+    if (init?.method === 'PUT') return Response.json({ provider: 'mistral', model: 'model-b' })
+    return Response.json(null)
+  })
+  renderApp()
+  await userEvent.click(await screen.findByRole('link', { name: 'Einstellungen' }))
+  await userEvent.selectOptions(await screen.findByLabelText('Anbieter'), 'Mistral')
+  const key = screen.getByLabelText<HTMLInputElement>('API-Key')
+  await userEvent.type(key, 'secret')
+  await userEvent.click(screen.getByRole('button', { name: 'Modelle laden' }))
+  await screen.findByRole('option', { name: 'model-b' })
+  await userEvent.selectOptions(screen.getByLabelText('Modell'), 'model-b')
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  expect(await screen.findByText(/^Gespeichert\./)).toBeTruthy()
+  expect(key.value).toBe('')
+  const save = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'PUT')
+  expect(JSON.parse(String(save?.[1]?.body))).toEqual({
+    provider: 'mistral',
+    model: 'model-b',
+    api_key: 'secret',
+  })
+})
+
+test('uploads files and explains which one failed', async () => {
+  const stored: object[] = []
+  vi.mocked(fetch).mockImplementation(async (path, init) => {
+    if (path === '/api/me') return Response.json(PROFILE)
+    if (init?.method !== 'POST') return Response.json(stored)
+    const { name, size } = (init.body as FormData).get('file') as File
+    if (name === 'scan.pdf') return Response.json({ detail: 'Kein Text.' }, { status: 422 })
+    stored.push({ id: name, name, size, created_at: '2026-12-24T12:00:00Z' })
+    return Response.json(stored.at(-1), { status: 201 })
+  })
+  renderApp()
+  await userEvent.click(await screen.findByRole('link', { name: 'Wissen' }))
+  await userEvent.upload(screen.getByLabelText('Dateien hochladen'), [
+    new File(['x'], 'scan.pdf'),
+    new File(['Hallo'], 'preise.txt'),
+  ])
+  expect(await screen.findByRole('button', { name: 'preise.txt löschen' })).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toBe('scan.pdf: Kein Text.')
 })
 
 test('offers a retry when the server is unreachable', async () => {

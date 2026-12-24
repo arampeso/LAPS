@@ -1,14 +1,18 @@
+import re
+from datetime import datetime
 from itertools import chain
-from typing import Annotated, Any
+from typing import Annotated
+from uuid import UUID
 
-import httpx
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field, SecretStr, StringConstraints
 
-from app.config import settings
-from app.llm import ChatMessage, LLMError, is_configured, stream_answer
+from app.agent import AgentError, ChatMessage, stream_answer
+from app.documents import DocumentError, extract_text, split_text
+from app.providers import Provider, create_model, decrypt, encrypt, list_models, read_settings
+from app.supabase import get_profile, query_supabase
 
 # The interactive API docs stay off, because the app is reachable from the internet.
 app = FastAPI(title="LAPS", docs_url=None, redoc_url=None, openapi_url=None)
@@ -49,46 +53,6 @@ class Company(BaseModel):
 COMPANY_COLUMNS = ",".join(Company.model_fields)
 
 
-def query_supabase(
-    token: str, method: str, table: str, params: dict[str, str], json: object = None
-) -> list[dict[str, Any]]:
-    # The user's own token is passed on, so Supabase verifies it and
-    # row level security limits the result to this user and their company.
-    try:
-        response = httpx.request(
-            method,
-            f"{settings.supabase_url}/rest/v1/{table}",
-            params=params,
-            json=json,
-            headers={
-                "apikey": settings.supabase_publishable_key,
-                "Authorization": f"Bearer {token}",
-                "Prefer": "return=representation",
-            },
-            timeout=10,
-        )
-        if response.status_code == status.HTTP_401_UNAUTHORIZED:
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Nicht angemeldet.")
-        if response.status_code == status.HTTP_409_CONFLICT:
-            raise HTTPException(status.HTTP_409_CONFLICT, "Diesen Eintrag gibt es schon.")
-        response.raise_for_status()
-    except httpx.HTTPError as error:
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, "Die Datenbank ist nicht erreichbar."
-        ) from error
-    rows: list[dict[str, Any]] = response.json()
-    return rows
-
-
-def get_profile(token: str, columns: str) -> dict[str, Any]:
-    profiles = query_supabase(token, "GET", "profiles", {"select": columns})
-    if not profiles:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "Dieser Zugang ist noch keiner Firma zugeordnet."
-        )
-    return profiles[0]
-
-
 @app.get("/api/me")
 def me(token: Token) -> ProfileResponse:
     profile = get_profile(token, "name,companies(name)")
@@ -117,26 +81,140 @@ def update_company(company: Company, token: Token) -> Company:
     return Company.model_validate(rows[0])
 
 
+class AgentSettings(BaseModel):
+    """The API key itself never leaves the server again."""
+
+    provider: Provider
+    model: str
+
+
+def check_key(api_key: SecretStr) -> SecretStr:
+    # Keys are sent in a header, which allows neither spaces nor special characters.
+    if not re.fullmatch(r"[!-~]{1,500}", api_key.get_secret_value()):
+        raise ValueError("Der API-Key enthält ungültige Zeichen.")
+    return api_key
+
+
+ApiKey = Annotated[SecretStr, AfterValidator(check_key)]
+
+
+class ModelsRequest(BaseModel):
+    provider: Provider
+    api_key: ApiKey | None = None
+
+
+class AgentSettingsUpdate(ModelsRequest):
+    model: Annotated[str, text(200, min_length=1)]
+
+
+def stored_key(token: str, provider: Provider) -> str:
+    row = read_settings(token)
+    # A key must never be sent to another provider than the one it was entered for.
+    if not row or row["provider"] != provider:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Bitte trage einen API-Key ein.")
+    key: str = row["encrypted_api_key"]
+    return key
+
+
+@app.get("/api/agent")
+def read_agent(token: Token) -> AgentSettings | None:
+    row = read_settings(token)
+    return AgentSettings.model_validate(row) if row else None
+
+
+@app.post("/api/agent/models", dependencies=[Depends(me)])
+def read_models(request: ModelsRequest, token: Token) -> list[str]:
+    key = request.api_key or decrypt(stored_key(token, request.provider))
+    return list_models(request.provider, key)
+
+
+@app.put("/api/agent")
+def update_agent(update: AgentSettingsUpdate, token: Token) -> AgentSettings:
+    company_id = get_profile(token, "company_id")["company_id"]
+    if update.api_key:
+        encrypted = encrypt(update.api_key)
+    else:
+        encrypted = stored_key(token, update.provider)
+    rows = query_supabase(
+        token,
+        "POST",
+        "agent_settings",
+        {"on_conflict": "company_id", "select": "provider,model"},
+        {
+            "company_id": company_id,
+            "provider": update.provider,
+            "model": update.model,
+            "encrypted_api_key": encrypted,
+        },
+    )
+    return AgentSettings.model_validate(rows[0])
+
+
+@app.delete("/api/agent", status_code=status.HTTP_204_NO_CONTENT)
+def delete_agent(token: Token) -> None:
+    company_id = get_profile(token, "company_id")["company_id"]
+    query_supabase(token, "DELETE", "agent_settings", {"company_id": f"eq.{company_id}"})
+
+
+class DocumentResponse(BaseModel):
+    id: UUID
+    name: str
+    size: int
+    created_at: datetime
+
+
+@app.get("/api/documents")
+def read_documents(token: Token) -> list[DocumentResponse]:
+    rows = query_supabase(
+        token, "GET", "documents", {"select": "id,name,size,created_at", "order": "name"}
+    )
+    return [DocumentResponse.model_validate(row) for row in rows]
+
+
+@app.post("/api/documents", status_code=status.HTTP_201_CREATED, dependencies=[Depends(me)])
+def upload_document(file: UploadFile, token: Token) -> DocumentResponse:
+    name = (file.filename or "").strip()
+    if not 1 <= len(name) <= 200:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Der Dateiname ist zu lang.")
+    data = file.file.read()
+    try:
+        parts = split_text(extract_text(name, data))
+    except DocumentError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
+    try:
+        rows = query_supabase(
+            token,
+            "POST",
+            "rpc/add_document",
+            {},
+            {"file_name": name, "file_size": len(data), "contents": parts},
+        )
+    except HTTPException as error:
+        if error.status_code == status.HTTP_409_CONFLICT:
+            error.detail = "Eine Datei mit diesem Namen gibt es schon. Lösche sie zuerst."
+        raise
+    return DocumentResponse.model_validate(rows[0])
+
+
+@app.delete("/api/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(document_id: UUID, token: Token) -> None:
+    query_supabase(token, "DELETE", "documents", {"id": f"eq.{document_id}"})
+
+
 class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1, max_length=11)
 
 
 @app.post("/api/chat", dependencies=[Depends(me)])
-def chat(request: ChatRequest) -> StreamingResponse:
+def chat(request: ChatRequest, token: Token) -> StreamingResponse:
     if request.messages[-1].role != "user":
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Es fehlt eine Frage.")
-    if not is_configured():
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "Der Chat ist noch nicht eingerichtet."
-        )
-    answer = stream_answer(request.messages)
+    answer = stream_answer(create_model(token), token, request.messages)
     # Wait for the first piece, so a failing provider still leads to a proper error status.
     try:
         first = next(answer, "")
-    except LLMError as error:
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, "Das KI-Modell ist nicht erreichbar."
-        ) from error
+    except AgentError as error:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(error)) from error
     return StreamingResponse(
         chain([first], answer),
         media_type="text/plain; charset=utf-8",

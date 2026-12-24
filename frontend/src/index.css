@@ -136,6 +136,7 @@ h2 {
 
 .login label,
 .company-form label,
+.agent-form label,
 .chat-form label {
   font-weight: 600;
 }
@@ -143,6 +144,8 @@ h2 {
 .login input,
 .company-form input,
 .company-form textarea,
+.agent-form input,
+.agent-form select,
 .chat-form textarea {
   width: 100%;
   min-height: 48px;
@@ -355,6 +358,88 @@ h2 {
 .chat-form textarea {
   padding: 12px 14px;
   resize: vertical;
+}
+
+/* Settings of the agent */
+
+.agent-form {
+  width: min(100%, 640px);
+  display: grid;
+  gap: 20px;
+}
+
+.agent-form > div {
+  display: grid;
+  gap: 8px;
+}
+
+.agent-form p,
+.upload p {
+  color: var(--muted);
+}
+
+.agent-form [role='alert'],
+.upload [role='alert'] {
+  color: var(--error);
+}
+
+.agent-form .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Knowledge */
+
+.upload {
+  max-width: 760px;
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+/* The label looks like a button, the input stays reachable by keyboard. */
+.upload label {
+  display: inline-flex;
+  align-items: center;
+}
+
+.upload label:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.upload label[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.files {
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.files li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.files span {
+  display: block;
+  color: var(--muted);
 }
 
 /* Chat */

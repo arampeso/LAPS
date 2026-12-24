@@ -19,7 +19,7 @@ def mock_supabase(
         calls.append(kwargs)
         return httpx.Response(status_code, json=body, request=httpx.Request(method, url))
 
-    monkeypatch.setattr("app.main.httpx.request", request)
+    monkeypatch.setattr("httpx.request", request)
     return calls
 
 
@@ -52,5 +52,5 @@ def test_reports_unreachable_supabase(monkeypatch: pytest.MonkeyPatch) -> None:
     def request(method: str, url: str, **kwargs: Any) -> httpx.Response:
         raise httpx.ConnectError("offline")
 
-    monkeypatch.setattr("app.main.httpx.request", request)
+    monkeypatch.setattr("httpx.request", request)
     assert client.get("/api/me", headers=HEADERS).status_code == 502

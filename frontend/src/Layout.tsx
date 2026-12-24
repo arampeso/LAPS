@@ -3,7 +3,7 @@ import type { CurrentUser } from './api.ts'
 
 const PAGES = [
   { path: '/', label: 'Team' },
-  { path: '/chat', label: 'Chat' },
+  { path: '/nova', label: 'Nova' },
   { path: '/unternehmen', label: 'Unternehmen' },
   { path: '/wissen', label: 'Wissen' },
   { path: '/einstellungen', label: 'Einstellungen' },

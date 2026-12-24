@@ -1,7 +1,7 @@
 import { type FormEvent, type KeyboardEvent, useState } from 'react'
 import { type ChatMessage, streamChat } from '../api.ts'
 
-export function ChatPage() {
+export function NovaPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [question, setQuestion] = useState('')
   const [error, setError] = useState('')
@@ -37,11 +37,11 @@ export function ChatPage() {
 
   return (
     <>
-      <h1>Chat</h1>
+      <h1>Nova</h1>
       <div className="messages" role="log" aria-busy={pending}>
         {messages.map((message, index) => (
           <p key={index} className={message.role}>
-            {message.content || 'Schreibt …'}
+            {message.content || 'Nova schreibt …'}
           </p>
         ))}
       </div>
@@ -59,7 +59,8 @@ export function ChatPage() {
         <button className="button" disabled={pending}>
           Senden
         </button>
-        <p>KI-Antworten können falsch sein. Der Verlauf wird nicht gespeichert.</p>
+        <p>Nova kennt die Dateien unter „Wissen“. KI-Antworten können falsch sein. Der Verlauf wird
+          nicht gespeichert.</p>
       </form>
     </>
   )

@@ -1,15 +1,21 @@
 from pydantic import SecretStr
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    # backend/.env is for local development only and never part of the repository.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
     # Both values are public and also part of the frontend. Row level security in the
     # database decides who can read what. Override them to use another Supabase project.
     supabase_url: str = "https://tccrqppmonwwhpsqnwcd.supabase.co"
     supabase_publishable_key: str = "sb_publishable_DKuNunpsmE22F6g_UoxHnA_4bN86iOX"
 
-    # Any provider with an OpenAI-compatible API. The key is secret and only ever set
-    # as an environment variable. SecretStr keeps it out of logs.
+    # Encrypts the API keys that companies enter in the settings.
+    settings_encryption_key: SecretStr = SecretStr("")
+
+    # Used for companies without an own API key. Any provider with an OpenAI-compatible API,
+    # for example Ollama. SecretStr keeps the key out of logs.
     llm_base_url: str = ""
     llm_model: str = ""
     llm_api_key: SecretStr = SecretStr("")

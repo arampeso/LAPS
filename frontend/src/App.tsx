@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { type CurrentUser, fetchCurrentUser, logout } from './api.ts'
 import { Layout } from './Layout.tsx'
-import { ChatPage } from './pages/ChatPage.tsx'
 import { CompanyPage } from './pages/CompanyPage.tsx'
 import { KnowledgePage } from './pages/KnowledgePage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
+import { NovaPage } from './pages/NovaPage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
 import { TeamPage } from './pages/TeamPage.tsx'
 
@@ -52,7 +52,7 @@ export function App() {
     <Routes>
       <Route element={<Layout user={user} onLogout={handleLogout} />}>
         <Route index element={<TeamPage companyName={user.company_name} />} />
-        <Route path="chat" element={<ChatPage />} />
+        <Route path="nova" element={<NovaPage />} />
         <Route path="unternehmen" element={<CompanyPage onSaved={loadUser} />} />
         <Route path="wissen" element={<KnowledgePage />} />
         <Route path="einstellungen" element={<SettingsPage user={user} />} />
