@@ -48,7 +48,7 @@ cd backend
 uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Auf dem eigenen Rechner steht er in `backend/.env` (`SETTINGS_ENCRYPTION_KEY=...`), online in Vercel unter **Settings > Environment Variables** als **Sensitive** und nur für **Production**. Überall, wo dieselbe Datenbank genutzt wird, muss derselbe Wert stehen. Geht er verloren, müssen die Firmen API-Keys neu eintragen und ihre Konten neu verbinden. Er gehört nie ins Repository.
+Auf dem eigenen Rechner steht er in `backend/.env` (`SETTINGS_ENCRYPTION_KEY=...`), online in Vercel im Projekt (nicht beim Team unter **Shared**) unter **Settings > Environment Variables** als **Sensitive** und nur für **Production**. Überall, wo dieselbe Datenbank genutzt wird, muss derselbe Wert stehen. Geht er verloren, müssen die Firmen API-Keys neu eintragen und ihre Konten neu verbinden. Er gehört nie ins Repository.
 
 ### API-Keys einer Firma
 

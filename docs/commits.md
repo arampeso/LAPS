@@ -163,3 +163,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Unter „Connections“ geht es nur noch um Instagram. Man fügt dort einen Zugangsschlüssel aus der eigenen Meta-App ein, eine Anleitung steht daneben. Facebook, „Ohne Freigabe posten“, die Anmeldung über Meta und das Formular für die Meta-App entfallen. Die Datenbank bleibt gleich, die Tabelle `meta_apps` wird nicht mehr genutzt.
 
 **Warum so:** Dem Projektinhaber reicht vorerst Instagram. Neue Apps bei Meta bieten dafür „Unified login“ an, das ohne Facebook-Seite auskommt und einen Schlüssel direkt im Dashboard erzeugt. So entfallen Geheimcode, Weiterleitung und Anmeldeseite. LAPS prüft den Schlüssel beim Einfügen und speichert ihn verschlüsselt. Getestet wurde nur mit einem nachgebauten Instagram. Offen: Test mit einem echten Konto und eine Anmeldung per Knopf für Kunden, die eine geprüfte App braucht.
+
+## 2026-12-24: fix(backend): Fehlenden und falschen Schlüssel unterscheiden
+
+**Was:** Die Meldung zu `SETTINGS_ENCRYPTION_KEY` sagt jetzt, ob der Wert fehlt oder ungültig ist, und nennt dann seine Länge. Leerzeichen am Rand stören nicht mehr. `docs/entwicklung.md` weist darauf hin, dass der Wert in Vercel zum Projekt gehören muss.
+
+**Warum so:** Beim Einrichten stand immer „fehlt“, auch wenn ein falscher Wert eingetragen war. Das machte die Suche schwer. Der Wert selbst erscheint nie in der Meldung. In Vercel war er als geteilte Variable des Teams angelegt, und solche Variablen erreichen ein Projekt erst, wenn sie damit verknüpft sind.

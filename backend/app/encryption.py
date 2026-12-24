@@ -12,13 +12,19 @@ class DecryptionError(Exception):
 
 
 def _cipher() -> Fernet:
+    key = settings.settings_encryption_key.get_secret_value().strip()
     try:
-        return Fernet(settings.settings_encryption_key.get_secret_value())
+        return Fernet(key)
     except ValueError:
+        # Only the length, because this text is shown on the website.
+        problem = (
+            f"ist SETTINGS_ENCRYPTION_KEY ungültig ({len(key)} statt 44 Zeichen)"
+            if key
+            else "fehlt SETTINGS_ENCRYPTION_KEY"
+        )
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            "Auf dem Server fehlt SETTINGS_ENCRYPTION_KEY, "
-            "deshalb sind API-Keys und Connections noch nicht nutzbar.",
+            f"Auf dem Server {problem}, deshalb sind API-Keys und Connections noch nicht nutzbar.",
         ) from None
 
 
