@@ -1,18 +1,18 @@
 import re
 from datetime import datetime
 from itertools import chain
-from typing import Annotated
+from typing import Annotated, Any, Self
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import AfterValidator, BaseModel, Field, SecretStr, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field, SecretStr, StringConstraints, model_validator
 
-from app.agent import AgentError, ChatMessage, stream_answer
+from app.agent import AGENT_COLUMNS, Agent, AgentError, ChatMessage, stream_answer
 from app.documents import DocumentError, extract_text, split_text
 from app.embeddings import BATCH_SIZE, embed_missing
-from app.providers import Provider, create_model, decrypt, encrypt, list_models, read_settings
+from app.providers import Provider, create_model, encrypt, list_models, read_key
 from app.supabase import get_profile, query_supabase
 
 # The interactive API docs stay off, because the app is reachable from the internet.
@@ -82,11 +82,65 @@ def update_company(company: Company, token: Token) -> Company:
     return Company.model_validate(rows[0])
 
 
-class AgentSettings(BaseModel):
-    """The API key itself never leaves the server again."""
+class AgentUpdate(BaseModel):
+    name: Annotated[str, text(60, min_length=1)]
+    role: Annotated[str, text(100)] = ""
+    instructions: Annotated[str, text(4000)] = ""
+    provider: Provider | None = None
+    model: Annotated[str, text(200, min_length=1)] | None = None
 
-    provider: Provider
-    model: str
+    @model_validator(mode="after")
+    def check_model(self) -> Self:
+        if (self.provider is None) != (self.model is None):
+            raise ValueError("Anbieter und Modell gehören zusammen.")
+        return self
+
+
+def find_agent(token: str, agent_id: UUID) -> Agent:
+    # Row level security hides agents of other companies, so they do not exist either.
+    rows = query_supabase(token, "GET", "agents", {"select": AGENT_COLUMNS, "id": f"eq.{agent_id}"})
+    if not rows:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Diesen KI-Mitarbeiter gibt es nicht.")
+    return Agent.model_validate(rows[0])
+
+
+def save_agent(
+    token: str, method: str, params: dict[str, str], values: dict[str, Any]
+) -> list[dict[str, Any]]:
+    try:
+        return query_supabase(token, method, "agents", {**params, "select": AGENT_COLUMNS}, values)
+    except HTTPException as error:
+        if error.status_code == status.HTTP_409_CONFLICT:
+            error.detail = "Einen KI-Mitarbeiter mit diesem Namen gibt es schon."
+        raise
+
+
+@app.get("/api/agents")
+def read_agents(token: Token) -> list[Agent]:
+    rows = query_supabase(
+        token, "GET", "agents", {"select": AGENT_COLUMNS, "order": "created_at,name"}
+    )
+    return [Agent.model_validate(row) for row in rows]
+
+
+@app.post("/api/agents", status_code=status.HTTP_201_CREATED)
+def create_agent(agent: AgentUpdate, token: Token) -> Agent:
+    company_id = get_profile(token, "company_id")["company_id"]
+    rows = save_agent(token, "POST", {}, {**agent.model_dump(), "company_id": company_id})
+    return Agent.model_validate(rows[0])
+
+
+@app.put("/api/agents/{agent_id}")
+def update_agent(agent_id: UUID, agent: AgentUpdate, token: Token) -> Agent:
+    rows = save_agent(token, "PATCH", {"id": f"eq.{agent_id}"}, agent.model_dump())
+    if not rows:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Diesen KI-Mitarbeiter gibt es nicht.")
+    return Agent.model_validate(rows[0])
+
+
+@app.delete("/api/agents/{agent_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_agent(agent_id: UUID, token: Token) -> None:
+    query_supabase(token, "DELETE", "agents", {"id": f"eq.{agent_id}"})
 
 
 def check_key(api_key: SecretStr) -> SecretStr:
@@ -99,62 +153,46 @@ def check_key(api_key: SecretStr) -> SecretStr:
 ApiKey = Annotated[SecretStr, AfterValidator(check_key)]
 
 
-class ModelsRequest(BaseModel):
-    provider: Provider
-    api_key: ApiKey | None = None
+class KeyUpdate(BaseModel):
+    api_key: ApiKey
 
 
-class AgentSettingsUpdate(ModelsRequest):
-    model: Annotated[str, text(200, min_length=1)]
+@app.get("/api/keys")
+def read_keys(token: Token) -> list[Provider]:
+    """Only says which providers have a key. The keys never leave the server again."""
+    rows = query_supabase(token, "GET", "api_keys", {"select": "provider", "order": "provider"})
+    return [row["provider"] for row in rows]
 
 
-def stored_key(token: str, provider: Provider) -> str:
-    row = read_settings(token)
-    # A key must never be sent to another provider than the one it was entered for.
-    if not row or row["provider"] != provider:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Bitte trage einen API-Key ein.")
-    key: str = row["encrypted_api_key"]
-    return key
-
-
-@app.get("/api/agent")
-def read_agent(token: Token) -> AgentSettings | None:
-    row = read_settings(token)
-    return AgentSettings.model_validate(row) if row else None
-
-
-@app.post("/api/agent/models", dependencies=[Depends(me)])
-def read_models(request: ModelsRequest, token: Token) -> list[str]:
-    key = request.api_key or decrypt(stored_key(token, request.provider))
-    return list_models(request.provider, key)
-
-
-@app.put("/api/agent")
-def update_agent(update: AgentSettingsUpdate, token: Token) -> AgentSettings:
+@app.put("/api/keys/{provider}", status_code=status.HTTP_204_NO_CONTENT)
+def update_key(provider: Provider, update: KeyUpdate, token: Token) -> None:
     company_id = get_profile(token, "company_id")["company_id"]
-    if update.api_key:
-        encrypted = encrypt(update.api_key)
-    else:
-        encrypted = stored_key(token, update.provider)
-    rows = query_supabase(
+    encrypted = encrypt(update.api_key)
+    # Only saves keys that the provider accepts.
+    list_models(provider, update.api_key)
+    query_supabase(
         token,
         "POST",
-        "agent_settings",
-        {"on_conflict": "company_id", "select": "provider,model"},
-        {
-            "company_id": company_id,
-            "provider": update.provider,
-            "model": update.model,
-            "encrypted_api_key": encrypted,
-        },
+        "api_keys",
+        {"on_conflict": "company_id,provider", "select": "provider"},
+        {"company_id": company_id, "provider": provider, "encrypted_api_key": encrypted},
     )
-    return AgentSettings.model_validate(rows[0])
 
 
-@app.delete("/api/agent", status_code=status.HTTP_204_NO_CONTENT)
-def delete_agent(token: Token) -> None:
+@app.delete("/api/keys/{provider}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_key(provider: Provider, token: Token) -> None:
     company_id = get_profile(token, "company_id")["company_id"]
-    query_supabase(token, "DELETE", "agent_settings", {"company_id": f"eq.{company_id}"})
+    query_supabase(
+        token,
+        "DELETE",
+        "api_keys",
+        {"company_id": f"eq.{company_id}", "provider": f"eq.{provider}", "select": "provider"},
+    )
+
+
+@app.get("/api/keys/{provider}/models")
+def read_models(provider: Provider, token: Token) -> list[str]:
+    return list_models(provider, read_key(token, provider))
 
 
 class DocumentResponse(BaseModel):
@@ -165,15 +203,27 @@ class DocumentResponse(BaseModel):
 
 
 @app.get("/api/documents")
-def read_documents(token: Token) -> list[DocumentResponse]:
+def read_documents(token: Token, agent_id: UUID | None = None) -> list[DocumentResponse]:
+    """The own files of an agent, or without one those of the whole company."""
     rows = query_supabase(
-        token, "GET", "documents", {"select": "id,name,size,created_at", "order": "name"}
+        token,
+        "GET",
+        "documents",
+        {
+            "select": "id,name,size,created_at",
+            "agent_id": f"eq.{agent_id}" if agent_id else "is.null",
+            "order": "name",
+        },
     )
     return [DocumentResponse.model_validate(row) for row in rows]
 
 
 @app.post("/api/documents", status_code=status.HTTP_201_CREATED, dependencies=[Depends(me)])
-def upload_document(file: UploadFile, token: Token) -> DocumentResponse:
+def upload_document(
+    file: UploadFile, token: Token, agent_id: UUID | None = None
+) -> DocumentResponse:
+    if agent_id:
+        find_agent(token, agent_id)
     name = (file.filename or "").strip()
     if not 1 <= len(name) <= 200:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Der Dateiname ist zu lang.")
@@ -188,7 +238,12 @@ def upload_document(file: UploadFile, token: Token) -> DocumentResponse:
             "POST",
             "rpc/add_document",
             {},
-            {"file_name": name, "file_size": len(data), "contents": parts},
+            {
+                "file_name": name,
+                "file_size": len(data),
+                "contents": parts,
+                "agent": str(agent_id) if agent_id else None,
+            },
         )
     except HTTPException as error:
         if error.status_code == status.HTTP_409_CONFLICT:
@@ -205,6 +260,7 @@ def delete_document(document_id: UUID, token: Token) -> None:
 
 
 class ChatRequest(BaseModel):
+    agent_id: UUID
     messages: list[ChatMessage] = Field(min_length=1, max_length=11)
 
 
@@ -212,7 +268,9 @@ class ChatRequest(BaseModel):
 def chat(request: ChatRequest, token: Token) -> StreamingResponse:
     if request.messages[-1].role != "user":
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Es fehlt eine Frage.")
-    answer = stream_answer(create_model(token), token, request.messages)
+    agent = find_agent(token, request.agent_id)
+    model = create_model(token, agent.provider, agent.model)
+    answer = stream_answer(model, token, agent, request.messages)
     # Wait for the first piece, so a failing provider still leads to a proper error status.
     try:
         first = next(answer, "")

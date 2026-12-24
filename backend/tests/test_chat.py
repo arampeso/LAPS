@@ -12,10 +12,20 @@ from pydantic import SecretStr
 
 from app.config import settings
 from app.main import ProfileResponse, app, me
-from app.providers import create_model, encrypt
+from app.providers import Provider, create_model, encrypt
 
 client = TestClient(app, headers={"Authorization": "Bearer token-of-mia"})
-QUESTION = {"messages": [{"role": "user", "content": "Wie viele Urlaubstage gibt es?"}]}
+AGENT_ID = "525539cd-4b6b-4d5d-a606-20d2f9da09be"
+AGENT = {
+    "id": AGENT_ID,
+    "name": "Max",
+    "role": "Vertrieb",
+    "instructions": "Sprich Kunden mit Sie an.",
+    "provider": None,
+    "model": None,
+}
+MESSAGE = {"role": "user", "content": "Wie viele Urlaubstage gibt es?"}
+QUESTION = {"agent_id": AGENT_ID, "messages": [MESSAGE]}
 
 
 class FakeModel(BaseChatModel):
@@ -61,6 +71,7 @@ def logged_in(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[Any, ...]]
         return [{"name": "Urlaub.txt", "part": 1, "content": "Es gibt 31 Tage."}]
 
     monkeypatch.setattr("app.agent.query_supabase", query)
+    monkeypatch.setattr("app.main.query_supabase", lambda *_: [AGENT])
     monkeypatch.setattr("app.embeddings.query_supabase", query)
     monkeypatch.setattr(settings, "embedding_api_key", SecretStr(""))
     app.dependency_overrides[me] = lambda: ProfileResponse(name="Mia", company_name="M")
@@ -72,7 +83,7 @@ def use_model(
     monkeypatch: pytest.MonkeyPatch, answers: Sequence[AIMessage | Exception]
 ) -> FakeModel:
     model = FakeModel(answers=list(answers), seen=[])
-    monkeypatch.setattr("app.main.create_model", lambda _: model)
+    monkeypatch.setattr("app.main.create_model", lambda *_: model)
     return model
 
 
@@ -88,7 +99,12 @@ def test_answers_with_knowledge_from_files(
     # Even without any tool, the model knows the files and the parts matching the question.
     assert "- Urlaub.txt" in str(model.seen[0][0].content)
     assert "Es gibt 31 Tage." in str(model.seen[0][0].content)
-    assert logged_in[1][4] == {"search_text": QUESTION["messages"][0]["content"]}
+    assert logged_in[1][4] == {"search_text": MESSAGE["content"], "agent": AGENT_ID}
+    assert AGENT_ID in logged_in[0][3]["or"]
+    prompt = str(model.seen[0][0].content)
+    assert prompt.startswith("Du bist Max")
+    # The own instructions come after the fixed rules and do not replace them.
+    assert prompt.index("Erfinde keine") < prompt.index("Sprich Kunden mit Sie an.")
     result = model.seen[1][-1]
     assert isinstance(result, ToolMessage)
     assert "Es gibt 31 Tage." in str(result.content)
@@ -116,14 +132,17 @@ def test_rejects_invalid_messages(
     monkeypatch: pytest.MonkeyPatch, messages: list[dict[str, str]]
 ) -> None:
     model = use_model(monkeypatch, [AIMessage("Hallo")])
-    assert client.post("/api/chat", json={"messages": messages}).status_code == 422
+    assert (
+        client.post("/api/chat", json={"agent_id": AGENT_ID, "messages": messages}).status_code
+        == 422
+    )
     assert model.seen == []
 
 
 def test_accepts_long_answers_in_the_history(monkeypatch: pytest.MonkeyPatch) -> None:
     use_model(monkeypatch, [AIMessage("Ja")])
-    history = [QUESTION["messages"][0], {"role": "assistant", "content": "x" * 20_000}]
-    body = {"messages": [*history, QUESTION["messages"][0]]}
+    history = [MESSAGE, {"role": "assistant", "content": "x" * 20_000}]
+    body = {"agent_id": AGENT_ID, "messages": [*history, MESSAGE]}
     assert client.post("/api/chat", json=body).status_code == 200
 
 
@@ -150,30 +169,47 @@ def test_stops_an_endless_search(monkeypatch: pytest.MonkeyPatch) -> None:
     assert client.post("/api/chat", json=QUESTION).status_code == 502
 
 
-def test_reports_missing_key(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_reads_files_only_as_this_agent(
+    monkeypatch: pytest.MonkeyPatch, logged_in: list[tuple[Any, ...]]
+) -> None:
+    call = {"name": "read_file", "args": {"name": "Urlaub.txt", "agent": "other"}, "id": "1"}
+    use_model(monkeypatch, [AIMessage("", tool_calls=[call]), AIMessage("31 Tage.")])
+    assert client.post("/api/chat", json=QUESTION).status_code == 200
+    assert logged_in[-1][2] == "rpc/read_document"
+    assert logged_in[-1][4]["agent"] == AGENT_ID
+
+
+def test_hides_unknown_agents(monkeypatch: pytest.MonkeyPatch) -> None:
+    model = use_model(monkeypatch, [AIMessage("Hallo")])
+    monkeypatch.setattr("app.main.query_supabase", lambda *_: [])
+    assert client.post("/api/chat", json=QUESTION).status_code == 404
+    assert model.seen == []
+
+
+def test_reports_missing_model(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "llm_base_url", "")
-    monkeypatch.setattr("app.providers.read_settings", lambda _: None)
     response = client.post("/api/chat", json=QUESTION)
     assert response.status_code == 503
-    assert "Einstellungen" in response.json()["detail"]
+    assert "Modell" in response.json()["detail"]
 
 
 @pytest.mark.parametrize("provider", ["openai", "anthropic", "google", "mistral"])
-def test_creates_the_model_of_the_company(monkeypatch: pytest.MonkeyPatch, provider: str) -> None:
-    monkeypatch.setattr(
-        settings, "settings_encryption_key", SecretStr(Fernet.generate_key().decode())
-    )
-    row = {
-        "provider": provider,
-        "model": "test-model",
-        "encrypted_api_key": encrypt(SecretStr("secret-key")),
-    }
-    monkeypatch.setattr("app.providers.read_settings", lambda _: row)
-    model: Any = create_model("token")
+def test_creates_the_model_of_the_agent(
+    monkeypatch: pytest.MonkeyPatch, provider: Provider
+) -> None:
+    def new_key() -> None:
+        value = SecretStr(Fernet.generate_key().decode())
+        monkeypatch.setattr(settings, "settings_encryption_key", value)
+
+    new_key()
+    rows = [{"encrypted_api_key": encrypt(SecretStr("secret-key"))}]
+    monkeypatch.setattr("app.providers.query_supabase", lambda *_: rows)
+    model: Any = create_model("token", provider, "test-model")
     key = model.anthropic_api_key if provider == "anthropic" else model.openai_api_key
     assert key.get_secret_value() == "secret-key"
-    monkeypatch.setattr(
-        settings, "settings_encryption_key", SecretStr(Fernet.generate_key().decode())
-    )
+    new_key()
     with pytest.raises(HTTPException, match="nicht mehr lesbar"):
-        create_model("token")
+        create_model("token", provider, "test-model")
+    rows.clear()
+    with pytest.raises(HTTPException, match="fehlt der API-Key"):
+        create_model("token", provider, "test-model")

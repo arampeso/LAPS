@@ -10,6 +10,10 @@
   --on-accent: #101418;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 * {
   box-sizing: border-box;
   min-width: 0;
@@ -145,6 +149,7 @@ h2 {
 .company-form input,
 .company-form textarea,
 .agent-form input,
+.agent-form textarea,
 .agent-form select,
 .chat-form textarea {
   width: 100%;
@@ -181,6 +186,7 @@ h2 {
   flex-direction: column;
   gap: 32px;
   padding: 28px 16px 20px;
+  overflow-y: auto;
   background: var(--side);
 }
 
@@ -202,6 +208,12 @@ h2 {
   color: inherit;
   font-weight: 550;
   text-decoration: none;
+}
+
+.sidebar .agent-links {
+  display: grid;
+  gap: 4px;
+  padding-left: 16px;
 }
 
 .sidebar a:hover {
@@ -255,74 +267,107 @@ h2 {
   color: var(--muted);
 }
 
-/* Organisation chart with empty seats */
+/* Team: one block per agent */
 
-.chart {
-  width: min(100%, 460px);
+.team {
   display: grid;
-  justify-items: center;
-  margin-bottom: 32px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+  max-width: 1040px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.company {
-  max-width: 100%;
-  padding: 12px 22px;
+.block {
+  height: 100%;
+  min-height: 176px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--side);
+  color: inherit;
+  text-decoration: none;
+}
+
+.block:hover {
+  border-color: var(--ink);
+}
+
+.block strong {
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.block span {
+  color: var(--muted);
+}
+
+.block .initial {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-content: center;
+  margin-bottom: 12px;
   border-radius: 10px;
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 800;
 }
 
-.seats {
-  position: relative;
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-  padding-top: 56px;
+.block .model {
+  margin-top: auto;
+  padding-top: 12px;
+  font-size: 14px;
 }
 
-.seats::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  height: 28px;
-  border-left: 2px solid var(--line);
-}
-
-.seats span {
-  position: relative;
-  height: 84px;
+.block.new {
+  align-items: center;
+  justify-content: center;
   border: 2px dashed var(--muted);
-  border-radius: 10px;
+  background: none;
+  font-weight: 600;
+  text-align: center;
 }
 
-.seats span::before {
-  content: '';
-  position: absolute;
-  top: -30px;
-  left: 50%;
-  height: 28px;
-  border-left: 2px solid var(--line);
+.subtitle {
+  margin-top: 8px;
+  color: var(--muted);
 }
 
-/* Horizontal connector, half a gap wider than each seat. */
-.seats span::after {
-  content: '';
-  position: absolute;
-  top: -30px;
-  left: -12px;
-  right: -12px;
-  border-top: 2px solid var(--line);
+/* Page of an agent */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  border-bottom: 1px solid var(--line);
 }
 
-.seats span:first-child::after {
-  left: 50%;
+.tabs a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
 }
 
-.seats span:last-child::after {
-  right: 50%;
+.tabs a.active {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.chat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
 }
 
 .details {
@@ -355,6 +400,7 @@ h2 {
 }
 
 .company-form textarea,
+.agent-form textarea,
 .chat-form textarea {
   padding: 12px 14px;
   resize: vertical;
@@ -383,10 +429,19 @@ h2 {
   color: var(--error);
 }
 
+.agent-form a {
+  color: inherit;
+}
+
 .agent-form .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+.key-form {
+  display: grid;
+  gap: 8px;
 }
 
 /* Knowledge */
@@ -511,6 +566,12 @@ h2 {
     display: flex;
     flex-wrap: wrap;
     order: 3;
+  }
+
+  .sidebar .agent-links {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 0;
   }
 
   .sidebar .brand {

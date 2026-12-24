@@ -1,19 +1,39 @@
-export function TeamPage({ companyName }: { companyName: string }) {
+import { Link } from 'react-router'
+import type { Agent } from '../api.ts'
+
+interface Props {
+  agents: Agent[]
+  companyName: string
+}
+
+export function TeamPage({ agents, companyName }: Props) {
   return (
     <>
-      <h1>Team</h1>
-      <section className="empty">
-        <div className="chart" aria-hidden="true">
-          <span className="company">{companyName}</span>
-          <div className="seats">
-            <span />
-            <span />
-            <span />
-          </div>
-        </div>
-        <h2>Noch keine KI-Mitarbeiter</h2>
-        <p>Hier siehst du später, wer in deiner Firma welche Aufgabe übernimmt.</p>
-      </section>
+      <header>
+        <h1>Team</h1>
+        <p className="subtitle">
+          {agents.length ? `Die KI-Mitarbeiter von ${companyName}` : 'Noch keine KI-Mitarbeiter'}
+        </p>
+      </header>
+      <ul className="team">
+        {agents.map((agent) => (
+          <li key={agent.id}>
+            <Link className="block" to={`/team/${agent.id}`}>
+              <span className="initial" aria-hidden="true">
+                {[...agent.name][0].toUpperCase()}
+              </span>
+              <strong>{agent.name}</strong>
+              <span>{agent.role}</span>
+              <span className="model">{agent.model ?? 'Noch kein Modell gewählt'}</span>
+            </Link>
+          </li>
+        ))}
+        <li>
+          <Link className="block new" to="/team/neu">
+            KI-Mitarbeiter anlegen
+          </Link>
+        </li>
+      </ul>
     </>
   )
 }

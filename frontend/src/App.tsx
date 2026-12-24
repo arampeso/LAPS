@@ -1,22 +1,29 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
-import { type CurrentUser, fetchCurrentUser, logout } from './api.ts'
+import { type Agent, type CurrentUser, fetchAgents, fetchCurrentUser, logout } from './api.ts'
 import { Layout } from './Layout.tsx'
+import { AgentPage } from './pages/AgentPage.tsx'
 import { CompanyPage } from './pages/CompanyPage.tsx'
-import { KnowledgePage } from './pages/KnowledgePage.tsx'
+import { KnowledgeFiles } from './pages/KnowledgeFiles.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
-import { NovaPage } from './pages/NovaPage.tsx'
+import { NewAgentPage } from './pages/NewAgentPage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
 import { TeamPage } from './pages/TeamPage.tsx'
 
 export function App() {
   // undefined: still loading, null: not logged in
   const [user, setUser] = useState<CurrentUser | null>()
+  const [agents, setAgents] = useState<Agent[]>([])
   const [error, setError] = useState('')
 
   const showError = useCallback((reason: Error) => setError(reason.message), [])
   const loadUser = useCallback(() => {
-    fetchCurrentUser().then(setUser, showError)
+    async function load() {
+      const current = await fetchCurrentUser()
+      if (current) setAgents(await fetchAgents())
+      setUser(current)
+    }
+    load().catch(showError)
   }, [showError])
 
   useEffect(loadUser, [loadUser])
@@ -24,6 +31,18 @@ export function App() {
   function handleLogout() {
     setError('')
     logout().then(() => setUser(null), showError)
+  }
+
+  function handleAgentSaved(saved: Agent) {
+    setAgents((current) =>
+      current.some(({ id }) => id === saved.id)
+        ? current.map((agent) => (agent.id === saved.id ? saved : agent))
+        : [...current, saved],
+    )
+  }
+
+  function handleAgentDeleted(deletedId: string) {
+    setAgents((current) => current.filter(({ id }) => id !== deletedId))
   }
 
   if (error) {
@@ -50,11 +69,26 @@ export function App() {
 
   return (
     <Routes>
-      <Route element={<Layout user={user} onLogout={handleLogout} />}>
-        <Route index element={<TeamPage companyName={user.company_name} />} />
-        <Route path="nova" element={<NovaPage />} />
+      <Route element={<Layout agents={agents} user={user} onLogout={handleLogout} />}>
+        <Route index element={<TeamPage agents={agents} companyName={user.company_name} />} />
+        <Route path="team/neu" element={<NewAgentPage onSaved={handleAgentSaved} />} />
+        <Route
+          path="team/:agentId/:tab?"
+          element={
+            <AgentPage
+              agents={agents}
+              onSaved={handleAgentSaved}
+              onDeleted={handleAgentDeleted}
+            />
+          }
+        />
         <Route path="unternehmen" element={<CompanyPage onSaved={loadUser} />} />
-        <Route path="wissen" element={<KnowledgePage />} />
+        <Route path="wissen" element={
+            <>
+              <h1>Wissen</h1>
+              <KnowledgeFiles description="Das Wissen deiner Firma: Alle KI-Mitarbeiter kennen diese Dateien." />
+            </>
+          } />
         <Route path="einstellungen" element={<SettingsPage user={user} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

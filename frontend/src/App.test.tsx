@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -12,8 +12,33 @@ const auth = vi.hoisted(() => ({
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth }) }))
 
 const PROFILE = { name: 'Mia Muster', company_name: 'Musterfirma' }
+const NOVA = {
+  id: 'nova',
+  name: 'Nova',
+  role: 'Allgemeine Aufgaben',
+  instructions: '',
+  provider: 'mistral',
+  model: 'model-a',
+}
 const SESSION = { data: { session: { access_token: 'token', user: { email: 'mia@example.com' } } } }
 const NO_SESSION = { data: { session: null } }
+
+type Handler = (path: string, init?: RequestInit) => Response | undefined
+
+/** Answers the requests at the start. The handler comes first and covers the rest of a test. */
+function respond(handler?: Handler, agents: object[] = []) {
+  return async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input)
+    const answer = handler?.(path, init)
+    if (answer) return answer
+    return Response.json(path === '/api/me' ? PROFILE : path === '/api/agents' ? agents : [])
+  }
+}
+
+function sentBody(method: string) {
+  const call = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === method)
+  return JSON.parse(String(call?.[1]?.body))
+}
 
 function renderApp() {
   render(
@@ -32,7 +57,7 @@ async function submitLogin() {
 beforeEach(() => {
   auth.getSession.mockResolvedValue(SESSION)
   auth.signOut.mockResolvedValue({ error: null })
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json(PROFILE)))
+  vi.stubGlobal('fetch', vi.fn(respond()))
 })
 
 afterEach(() => {
@@ -64,9 +89,6 @@ test.each([
 })
 
 test('navigates between pages and logs out', async () => {
-  vi.mocked(fetch).mockImplementation(async (path) =>
-    Response.json(path === '/api/me' ? PROFILE : path === '/api/documents' ? [] : null),
-  )
   renderApp()
   await userEvent.click(await screen.findByRole('link', { name: 'Wissen' }))
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Wissen')
@@ -86,80 +108,127 @@ test('edits the company details', async () => {
     email: '',
     phone: '',
   }
-  vi.mocked(fetch).mockImplementation(async (path, init) => {
-    if (path === '/api/me') return Response.json(PROFILE)
-    return Response.json(init?.body ? JSON.parse(String(init.body)) : company)
-  })
+  vi.mocked(fetch).mockImplementation(
+    respond((path, init) =>
+      path === '/api/company'
+        ? Response.json(init?.body ? JSON.parse(String(init.body)) : company)
+        : undefined,
+    ),
+  )
   renderApp()
   await userEvent.click(await screen.findByRole('link', { name: 'Unternehmen' }))
   expect((await screen.findByLabelText<HTMLInputElement>('Branche')).value).toBe('Handel')
   await userEvent.type(screen.getByLabelText('Adresse'), 'Musterweg 1')
   await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
   expect(await screen.findByText('Gespeichert.')).toBeTruthy()
-  const save = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'PUT')
-  expect(JSON.parse(String(save?.[1]?.body))).toEqual({ ...company, address: 'Musterweg 1' })
+  expect(sentBody('PUT')).toEqual({ ...company, address: 'Musterweg 1' })
 })
 
 test('chats and keeps the question when the model fails', async () => {
   const answers = [new Response('Guten Tag'), new Response(null, { status: 502 })]
-  vi.mocked(fetch).mockImplementation(async (path) =>
-    path === '/api/me' ? Response.json(PROFILE) : answers.shift()!,
+  vi.mocked(fetch).mockImplementation(
+    respond((path) => (path === '/api/chat' ? answers.shift() : undefined), [NOVA]),
   )
   renderApp()
-  await userEvent.click(await screen.findByRole('link', { name: 'Nova' }))
+  // The block on the team page
+  await userEvent.click(await screen.findByRole('link', { name: /Allgemeine Aufgaben/ }))
   const input = screen.getByLabelText<HTMLTextAreaElement>('Deine Nachricht')
   await userEvent.type(input, 'Hallo{Enter}')
   expect(await screen.findByText('Guten Tag')).toBeTruthy()
+  expect(sentBody('POST').agent_id).toBe('nova')
+  // Another tab does not end the conversation.
+  await userEvent.click(screen.getByRole('link', { name: 'Eigenes Wissen' }))
+  await screen.findByText(/kennt nur Nova/)
+  await userEvent.click(screen.getByRole('link', { name: 'Chat' }))
   await userEvent.type(input, 'Und jetzt?{Enter}')
   expect((await screen.findByRole('alert')).textContent).toContain('antwortet gerade nicht')
   expect(input.value).toBe('Und jetzt?')
   expect(screen.getByText('Guten Tag')).toBeTruthy()
 })
 
-test('sets up the agent with an API key', async () => {
-  vi.mocked(fetch).mockImplementation(async (path, init) => {
-    if (path === '/api/me') return Response.json(PROFILE)
-    if (path === '/api/agent/models') return Response.json(['model-a', 'model-b'])
-    if (init?.method === 'PUT') return Response.json({ provider: 'mistral', model: 'model-b' })
-    return Response.json(null)
-  })
+test('stores an API key and creates an agent with it', async () => {
+  const keys: string[] = []
+  vi.mocked(fetch).mockImplementation(
+    respond((path, init) => {
+      if (path === '/api/keys') return Response.json(keys)
+      if (path === '/api/keys/mistral/models') return Response.json(['model-a', 'model-b'])
+      if (path === '/api/keys/mistral' && init?.method === 'PUT') {
+        keys.push('mistral')
+        return new Response(null, { status: 204 })
+      }
+      if (path === '/api/agents' && init?.method === 'POST') {
+        return Response.json({ ...JSON.parse(String(init.body)), id: 'max' }, { status: 201 })
+      }
+    }),
+  )
   renderApp()
   await userEvent.click(await screen.findByRole('link', { name: 'Einstellungen' }))
-  await userEvent.selectOptions(await screen.findByLabelText('Anbieter'), 'Mistral')
-  const key = screen.getByLabelText<HTMLInputElement>('API-Key')
+  const form = within(await screen.findByRole('form', { name: 'Mistral' }))
+  const key = form.getByLabelText<HTMLInputElement>('Mistral')
   await userEvent.type(key, 'secret')
-  await userEvent.click(screen.getByRole('button', { name: 'Modelle laden' }))
+  await userEvent.click(form.getByRole('button', { name: 'Speichern' }))
+  expect(await form.findByText('Geprüft und gespeichert.')).toBeTruthy()
+  expect(key.value).toBe('')
+  expect(sentBody('PUT')).toEqual({ api_key: 'secret' })
+
+  await userEvent.click(screen.getByRole('link', { name: 'Team' }))
+  await userEvent.click(screen.getByRole('link', { name: 'KI-Mitarbeiter anlegen' }))
+  await userEvent.type(screen.getByLabelText('Name'), 'Max')
+  await userEvent.type(screen.getByLabelText('Aufgabe'), 'Vertrieb')
+  await screen.findByRole('option', { name: 'Mistral' })
+  await userEvent.selectOptions(screen.getByLabelText('Anbieter'), 'Mistral')
   await screen.findByRole('option', { name: 'model-b' })
   await userEvent.selectOptions(screen.getByLabelText('Modell'), 'model-b')
-  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
-  expect(await screen.findByText(/^Gespeichert\./)).toBeTruthy()
-  expect(key.value).toBe('')
-  const save = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'PUT')
-  expect(JSON.parse(String(save?.[1]?.body))).toEqual({
+  await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }))
+  expect(await screen.findByRole('heading', { name: 'Max' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Max' })).toBeTruthy()
+  expect(sentBody('POST')).toEqual({
+    name: 'Max',
+    role: 'Vertrieb',
+    instructions: '',
     provider: 'mistral',
     model: 'model-b',
-    api_key: 'secret',
   })
+})
+
+test('deletes an agent', async () => {
+  vi.stubGlobal('confirm', () => true)
+  vi.mocked(fetch).mockImplementation(
+    respond(
+      (_, init) => (init?.method === 'DELETE' ? new Response(null, { status: 204 }) : undefined),
+      [NOVA],
+    ),
+  )
+  renderApp()
+  await userEvent.click(await screen.findByRole('link', { name: 'Nova' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Anpassen' }))
+  await userEvent.click(screen.getByRole('button', { name: 'KI-Mitarbeiter löschen' }))
+  expect(await screen.findByText('Noch keine KI-Mitarbeiter')).toBeTruthy()
+  expect(fetch).toHaveBeenCalledWith('/api/agents/nova', expect.anything())
 })
 
 test('uploads files and explains which one failed', async () => {
   const stored: object[] = []
+  const upload = vi.fn()
   vi.mocked(fetch).mockImplementation(async (path, init) => {
-    if (path === '/api/me') return Response.json(PROFILE)
+    if (!String(path).startsWith('/api/documents')) return respond(undefined, [NOVA])(path, init)
     if (init?.method !== 'POST') return Response.json(stored)
+    upload(path)
     const { name, size } = (init.body as FormData).get('file') as File
     if (name === 'scan.pdf') return Response.json({ detail: 'Kein Text.' }, { status: 422 })
     stored.push({ id: name, name, size, created_at: '2026-12-24T12:00:00Z' })
     return Response.json(stored.at(-1), { status: 201 })
   })
   renderApp()
-  await userEvent.click(await screen.findByRole('link', { name: 'Wissen' }))
+  await userEvent.click(await screen.findByRole('link', { name: 'Nova' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Eigenes Wissen' }))
   await userEvent.upload(screen.getByLabelText('Dateien hochladen'), [
     new File(['x'], 'scan.pdf'),
     new File(['Hallo'], 'preise.txt'),
   ])
   expect(await screen.findByRole('button', { name: 'preise.txt löschen' })).toBeTruthy()
   expect(screen.getByRole('alert').textContent).toBe('scan.pdf: Kein Text.')
+  expect(upload).toHaveBeenCalledWith('/api/documents?agent_id=nova')
 })
 
 test('offers a retry when the server is unreachable', async () => {

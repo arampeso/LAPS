@@ -1,45 +1,69 @@
-import { type FormEvent, useCallback, useEffect, useState } from 'react'
-import { deleteAgent, fetchAgent, fetchModels, type Provider, saveAgent } from '../api.ts'
+import { type FormEvent, useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import {
+  type Agent,
+  type AgentDetails,
+  fetchKeys,
+  fetchModels,
+  type Provider,
+  PROVIDERS,
+} from '../api.ts'
 
-const PROVIDERS: Record<Provider, string> = {
-  openai: 'OpenAI',
-  anthropic: 'Anthropic (Claude)',
-  google: 'Google (Gemini)',
-  mistral: 'Mistral',
+interface Props {
+  agent?: Agent
+  submitLabel: string
+  onSubmit: (details: AgentDetails) => Promise<void>
 }
 
-export function AgentForm() {
-  // undefined: still loading, null: no key stored
-  const [storedProvider, setStoredProvider] = useState<Provider | null>()
-  const [provider, setProvider] = useState<Provider>('openai')
-  const [apiKey, setApiKey] = useState('')
-  const [model, setModel] = useState('')
-  const [models, setModels] = useState<string[]>([])
+export function AgentForm({ agent, submitLabel, onSubmit }: Props) {
+  const [keys, setKeys] = useState<Provider[]>()
+  const [provider, setProvider] = useState<Provider | ''>(agent?.provider ?? '')
+  const [model, setModel] = useState(agent?.model ?? '')
+  // Remembers the provider, so a late answer never shows up under another one.
+  const [loaded, setLoaded] = useState<{ provider: Provider; models: string[] }>()
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [saved, setSaved] = useState(false)
   const [pending, setPending] = useState(false)
 
-  const load = useCallback(() => {
-    fetchAgent().then(
-      (agent) => {
-        setStoredProvider(agent?.provider ?? null)
-        if (!agent) return
-        setProvider(agent.provider)
-        setModel(agent.model)
-        setModels([agent.model])
-      },
-      (reason: Error) => setError(reason.message),
-    )
+  useEffect(() => {
+    fetchKeys().then(setKeys, (reason: Error) => setError(reason.message))
   }, [])
 
-  useEffect(load, [load])
+  const hasKey = provider !== '' && keys?.includes(provider)
+  useEffect(() => {
+    if (!provider || !hasKey) return
+    let current = true
+    fetchModels(provider).then(
+      (models) => current && setLoaded({ provider, models }),
+      (reason: Error) => current && setError(reason.message),
+    )
+    return () => {
+      current = false
+    }
+  }, [provider, hasKey])
 
-  async function run(action: () => Promise<void>) {
+  const models = loaded && loaded.provider === provider ? loaded.models : []
+  // The chosen model stays selectable, even if the list is missing or no longer has it.
+  const choices = !model || models.includes(model) ? models : [model, ...models]
+  const providers = (Object.keys(PROVIDERS) as Provider[]).filter(
+    (name) => keys?.includes(name) || name === provider,
+  )
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
     setError('')
-    setNotice('')
+    setSaved(false)
     setPending(true)
     try {
-      await action()
+      await onSubmit({
+        name: String(form.get('name')),
+        role: String(form.get('role')),
+        instructions: String(form.get('instructions')),
+        provider: provider || null,
+        model: provider ? model : null,
+      })
+      setSaved(true)
     } catch (reason) {
       setError((reason as Error).message)
     } finally {
@@ -47,146 +71,79 @@ export function AgentForm() {
     }
   }
 
-  const hasStoredKey = storedProvider === provider
-  const hasKey = hasStoredKey || apiKey !== ''
-
-  function handleProviderChange(next: Provider) {
-    setProvider(next)
-    setApiKey('')
-    setModel('')
-    setModels([])
-    setNotice('')
-  }
-
-  function loadModels() {
-    return run(async () => {
-      const names = await fetchModels(provider, apiKey)
-      setModels(names)
-      setModel((current) => (names.includes(current) ? current : ''))
-      setNotice('Der API-Key funktioniert. Wähle jetzt ein Modell und speichere.')
-    })
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    // Enter in the key field leads to the next step instead of an incomplete save.
-    if (!model) {
-      if (hasKey) void loadModels()
-      return
-    }
-    void run(async () => {
-      const saved = await saveAgent({ provider, model }, apiKey)
-      setStoredProvider(saved.provider)
-      setApiKey('')
-      setNotice('Gespeichert. Du kannst jetzt mit Nova chatten.')
-    })
-  }
-
-  function handleDelete() {
-    void run(async () => {
-      await deleteAgent()
-      setStoredProvider(null)
-      setApiKey('')
-      setModel('')
-      setModels([])
-      setNotice('Der API-Key wurde entfernt.')
-    })
-  }
-
   return (
-    <form className="agent-form" onSubmit={handleSubmit}>
-      <h2>KI-Agent Nova</h2>
-      {storedProvider === undefined ? (
-        error && (
-          <button
-            type="button"
-            className="button quiet"
-            onClick={() => {
-              setError('')
-              load()
-            }}
+    <form className="agent-form" onSubmit={handleSubmit} onChange={() => setSaved(false)}>
+      <div>
+        <label htmlFor="name">Name</label>
+        <input id="name" name="name" required maxLength={60} defaultValue={agent?.name} />
+      </div>
+      <div>
+        <label htmlFor="role">Aufgabe</label>
+        <input
+          id="role"
+          name="role"
+          maxLength={100}
+          placeholder="Zum Beispiel Vertrieb"
+          defaultValue={agent?.role}
+        />
+      </div>
+      <div>
+        <label htmlFor="instructions">Anweisungen</label>
+        <textarea
+          id="instructions"
+          name="instructions"
+          rows={6}
+          maxLength={4000}
+          placeholder="Zum Beispiel: Hilf beim Schreiben von Angeboten. Sprich Kunden mit Sie an."
+          defaultValue={agent?.instructions}
+        />
+      </div>
+      <div>
+        <label htmlFor="provider">Anbieter</label>
+        <select
+          id="provider"
+          value={provider}
+          onChange={(event) => {
+            setProvider(event.target.value as Provider | '')
+            setModel('')
+            setError('')
+          }}
+        >
+          <option value="">Noch nicht wählen</option>
+          {providers.map((name) => (
+            <option key={name} value={name}>
+              {PROVIDERS[name]}
+            </option>
+          ))}
+        </select>
+        <p>
+          Zur Auswahl stehen Anbieter, für die in den <Link to="/einstellungen">Einstellungen</Link>{' '}
+          ein API-Key hinterlegt ist.
+        </p>
+      </div>
+      {provider && (
+        <div>
+          <label htmlFor="model">Modell</label>
+          <select
+            id="model"
+            required
+            value={model}
+            onChange={(event) => setModel(event.target.value)}
           >
-            Erneut versuchen
-          </button>
-        )
-      ) : (
-        <>
-          <div>
-            <label htmlFor="provider">Anbieter</label>
-            <select
-              id="provider"
-              value={provider}
-              disabled={pending}
-              onChange={(event) => handleProviderChange(event.target.value as Provider)}
-            >
-              {Object.entries(PROVIDERS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="api-key">API-Key</label>
-            <input
-              id="api-key"
-              type="password"
-              autoComplete="new-password"
-              maxLength={500}
-              value={apiKey}
-              disabled={pending}
-              placeholder={hasStoredKey ? 'Gespeichert. Zum Ersetzen neuen Key eintragen' : ''}
-              onChange={(event) => setApiKey(event.target.value.trim())}
-            />
-            <p>
-              Der Key gilt für deine ganze Firma. Er wird verschlüsselt gespeichert und nicht mehr
-              angezeigt. Fragen, Verlauf und passende Textstellen aus euren Dateien gehen an diesen
-              Anbieter.
-            </p>
-          </div>
-          <div>
-            <label htmlFor="model">Modell</label>
-            <select
-              id="model"
-              value={model}
-              disabled={pending || !models.length}
-              onChange={(event) => setModel(event.target.value)}
-            >
-              <option value="">
-                {models.length ? 'Bitte wählen' : 'Zuerst API-Key eintragen und Modelle laden'}
-              </option>
-              {models.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
-          </div>
-          <div className="actions">
-            <button
-              type="button"
-              className="button quiet"
-              disabled={pending || !hasKey}
-              onClick={loadModels}
-            >
-              Modelle laden
-            </button>
-            <button className="button" disabled={pending || !hasKey || !model}>
-              Speichern
-            </button>
-            {storedProvider && (
-              <button
-                type="button"
-                className="button quiet"
-                disabled={pending}
-                onClick={handleDelete}
-              >
-                API-Key entfernen
-              </button>
-            )}
-          </div>
-        </>
+            <option value="">{choices.length ? 'Bitte wählen' : 'Modelle werden geladen …'}</option>
+            {choices.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </div>
       )}
       {error && <p role="alert">{error}</p>}
-      <p role="status">{notice}</p>
+      <div className="actions">
+        <button className="button" disabled={pending}>
+          {submitLabel}
+        </button>
+      </div>
+      <p role="status">{saved && 'Gespeichert.'}</p>
     </form>
   )
 }

@@ -1,8 +1,9 @@
-"""The agent Nova: a language model that can look things up in the files of the company."""
+"""An agent: a language model with a role that can look things up in the files it may know."""
 
 import logging
 from collections.abc import Iterator
 from typing import Any, Literal, Self
+from uuid import UUID
 
 from fastapi import HTTPException
 from langchain.agents import create_agent
@@ -12,11 +13,12 @@ from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, Field, model_validator
 
 from app.embeddings import embed_missing, search
+from app.providers import Provider
 from app.supabase import query_supabase
 
-# Fixed on the server, so users cannot change the instructions.
-SYSTEM_PROMPT = """\
-Du bist Nova, ein hilfreicher KI-Mitarbeiter in einem Unternehmen. Antworte auf Deutsch, \
+# Fixed on the server. The instructions of a company only add to these rules.
+RULES = """\
+Antworte auf Deutsch, \
 kurz und verständlich, ohne Markdown. Wenn du etwas nicht weißt, sage das offen.
 
 Die Firma hat Dateien hochgeladen. Textstellen, die zur letzten Nachricht passen könnten, stehen \
@@ -37,6 +39,18 @@ class AgentError(Exception):
     """The message is shown to the user."""
 
 
+class Agent(BaseModel):
+    id: UUID
+    name: str
+    role: str
+    instructions: str
+    provider: Provider | None
+    model: str | None
+
+
+AGENT_COLUMNS = ",".join(Agent.model_fields)
+
+
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
     # Answers come back as history and can be longer than a question.
@@ -55,12 +69,15 @@ def _format_parts(rows: list[dict[str, Any]]) -> str:
     )
 
 
-def _search(token: str, query: str) -> str:
-    return _format_parts(search(token, query)) or "Keine Treffer."
+def _search(token: str, agent: Agent, query: str) -> str:
+    return _format_parts(search(token, str(agent.id), query)) or "Keine Treffer."
 
 
-def create_tools(token: str) -> list[BaseTool]:
-    """The tools use the token of the user, so they only reach files of their company."""
+def create_tools(token: str, agent: Agent) -> list[BaseTool]:
+    """The tools use the token of the user, so they only reach files of their company.
+
+    The agent is fixed here as well, so a model cannot ask for the files of another one.
+    """
 
     @tool
     def search_files(query: str) -> str:
@@ -70,7 +87,7 @@ def create_tools(token: str) -> list[BaseTool]:
             query: Eine kurze Frage oder aussagekräftige Stichwörter.
         """
         try:
-            return _search(token, query)
+            return _search(token, agent, query)
         except HTTPException:
             return "Die Dateien sind gerade nicht erreichbar."
 
@@ -85,21 +102,21 @@ def create_tools(token: str) -> list[BaseTool]:
         try:
             rows = query_supabase(
                 token,
-                "GET",
-                "document_parts",
+                "POST",
+                "rpc/read_document",
+                {},
                 {
-                    "select": "part,content,documents!inner(name)",
-                    "documents.name": f"eq.{name}",
-                    "part": f"gte.{first_part}",
-                    "order": "part",
-                    "limit": str(PARTS_PER_READ + 1),
+                    "file_name": name,
+                    "first_part": first_part,
+                    "max_parts": PARTS_PER_READ + 1,
+                    "agent": str(agent.id),
                 },
             )
         except HTTPException:
             return "Die Dateien sind gerade nicht erreichbar."
         if not rows:
             return "Diese Datei oder diesen Teil gibt es nicht."
-        text = _format_parts([{**row, "name": name} for row in rows[:PARTS_PER_READ]])
+        text = _format_parts(rows[:PARTS_PER_READ])
         if len(rows) > PARTS_PER_READ:
             text += f"\n\n[Es geht weiter mit first_part={rows[PARTS_PER_READ]['part']}.]"
         return text
@@ -107,35 +124,51 @@ def create_tools(token: str) -> list[BaseTool]:
     return [search_files, read_file]
 
 
-def _system_prompt(token: str, question: str) -> str:
+def _system_prompt(token: str, agent: Agent, question: str) -> str:
+    prompt = f"Du bist {agent.name}, ein hilfreicher KI-Mitarbeiter in einem Unternehmen. "
+    if agent.role:
+        prompt += f"Deine Aufgabe: {agent.role}. "
+    prompt += RULES
+    if agent.instructions:
+        prompt += (
+            "\nZusätzliche Anweisungen deiner Firma, die obigen Regeln gehen vor:\n"
+            f"{agent.instructions}\n"
+        )
     rows = query_supabase(
         token,
         "GET",
         "documents",
-        {"select": "name", "order": "name", "limit": str(MAX_LISTED_FILES + 1)},
+        {
+            "select": "name",
+            "or": f"(agent_id.is.null,agent_id.eq.{agent.id})",
+            "order": "name",
+            "limit": str(MAX_LISTED_FILES + 1),
+        },
     )
     if not rows:
-        return f"{SYSTEM_PROMPT}\nBisher sind keine Dateien hochgeladen."
+        return f"{prompt}\nBisher sind keine Dateien hochgeladen."
     names = [f"- {row['name']}" for row in rows[:MAX_LISTED_FILES]]
     if len(rows) > MAX_LISTED_FILES:
         names.append("- und weitere, die du über search_files findest")
     # Continues where an upload stopped, for example at a rate limit of the provider.
     embed_missing(token, max_batches=2)
     # Searching once in advance also gives small models access that rarely use their tools.
-    found = _search(token, question)
-    return "\n".join(
-        [SYSTEM_PROMPT, "Vorhandene Dateien:", *names, "\nGefundene Textstellen:", found]
-    )
+    found = _search(token, agent, question)
+    return "\n".join([prompt, "Vorhandene Dateien:", *names, "\nGefundene Textstellen:", found])
 
 
-def stream_answer(model: BaseChatModel, token: str, messages: list[ChatMessage]) -> Iterator[str]:
+def stream_answer(
+    model: BaseChatModel, token: str, agent: Agent, messages: list[ChatMessage]
+) -> Iterator[str]:
     """Lets the agent work and yields only the text meant for the user, in pieces."""
-    agent: Any = create_agent(
-        model, tools=create_tools(token), system_prompt=_system_prompt(token, messages[-1].content)
+    graph: Any = create_agent(
+        model,
+        tools=create_tools(token, agent),
+        system_prompt=_system_prompt(token, agent, messages[-1].content),
     )
     last_id = None
     try:
-        for chunk, _ in agent.stream(
+        for chunk, _ in graph.stream(
             {"messages": [message.model_dump() for message in messages]},
             {"recursion_limit": MAX_STEPS},
             stream_mode="messages",
@@ -155,11 +188,11 @@ def stream_answer(model: BaseChatModel, token: str, messages: list[ChatMessage])
         if code in (401, 403):
             message = "Der Anbieter lehnt den API-Key ab. Bitte prüfe ihn in den Einstellungen."
         elif code == 404:
-            message = "Das gewählte Modell gibt es nicht. Bitte wähle in den Einstellungen eines."
+            message = "Das gewählte Modell gibt es nicht. Bitte wähle ein anderes."
         elif code == 429:
             message = "Das Limit oder Guthaben beim KI-Anbieter ist aufgebraucht."
         elif code == 400:
-            message = "Das gewählte Modell passt nicht zu Nova. Bitte wähle ein anderes."
+            message = "Das gewählte Modell eignet sich nicht. Bitte wähle ein anderes."
         else:
             message = "Das KI-Modell antwortet gerade nicht. Bitte versuche es noch einmal."
         raise AgentError(message) from None

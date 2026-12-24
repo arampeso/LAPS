@@ -79,14 +79,14 @@ def test_stops_after_the_allowed_batches(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_falls_back_to_words(monkeypatch: pytest.MonkeyPatch, problem: dict[str, int]) -> None:
     services = use(monkeypatch, Services(waiting=2, **problem))
     embed_missing("token", max_batches=1)
-    search("token", "Ferien")
+    search("token", "agent", "Ferien")
     assert services.saved == []
-    assert services.searches == [{"search_text": "Ferien"}]
+    assert services.searches == [{"search_text": "Ferien", "agent": "agent"}]
 
 
 def test_searches_by_words_and_meaning(monkeypatch: pytest.MonkeyPatch) -> None:
     services = use(monkeypatch, Services())
-    search("token", "Ferien")
+    search("token", "agent", "Ferien")
     assert services.searches[0]["search_text"] == "Ferien"
     assert services.searches[0]["model"] == "test-embed"
     assert services.searches[0]["search_embedding"].count(",") == DIMENSIONS - 1
@@ -96,6 +96,6 @@ def test_needs_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "embedding_api_key", SecretStr(""))
     services = use(monkeypatch, Services(waiting=2))
     embed_missing("token", max_batches=1)
-    search("token", "Ferien")
+    search("token", "agent", "Ferien")
     assert services.embedded == []
-    assert services.searches == [{"search_text": "Ferien"}]
+    assert services.searches == [{"search_text": "Ferien", "agent": "agent"}]

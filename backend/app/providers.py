@@ -1,6 +1,6 @@
-"""API settings of a company: provider, model and encrypted API key."""
+"""The AI providers and the encrypted API keys of a company."""
 
-from typing import Any, Literal
+from typing import Literal
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
@@ -21,6 +21,12 @@ BASE_URLS: dict[Provider, str] = {
     "anthropic": "https://api.anthropic.com",
     "google": "https://generativelanguage.googleapis.com/v1beta/openai",
     "mistral": "https://api.mistral.ai/v1",
+}
+NAMES: dict[Provider, str] = {
+    "openai": "OpenAI",
+    "anthropic": "Anthropic",
+    "google": "Google",
+    "mistral": "Mistral",
 }
 # Model lists do not say what a model is for. These names never belong to chat models.
 OTHER_MODELS = (
@@ -57,11 +63,19 @@ def decrypt(encrypted: str) -> SecretStr:
         ) from None
 
 
-def read_settings(token: str) -> dict[str, Any] | None:
+def read_key(token: str, provider: Provider) -> SecretStr:
     rows = query_supabase(
-        token, "GET", "agent_settings", {"select": "provider,model,encrypted_api_key"}
+        token,
+        "GET",
+        "api_keys",
+        {"select": "encrypted_api_key", "provider": f"eq.{provider}"},
     )
-    return rows[0] if rows else None
+    if not rows:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Für {NAMES[provider]} fehlt der API-Key. Trage ihn in den Einstellungen ein.",
+        )
+    return decrypt(rows[0]["encrypted_api_key"])
 
 
 def list_models(provider: Provider, api_key: SecretStr) -> list[str]:
@@ -89,14 +103,13 @@ def list_models(provider: Provider, api_key: SecretStr) -> list[str]:
     return sorted(name for name in names if not any(word in name for word in OTHER_MODELS))
 
 
-def create_model(token: str) -> BaseChatModel:
-    """The model of the company, otherwise the one from the environment variables."""
-    if row := read_settings(token):
-        provider: Provider = row["provider"]
-        api_key = decrypt(row["encrypted_api_key"])
+def create_model(token: str, provider: Provider | None, model: str | None) -> BaseChatModel:
+    """The model chosen for an agent, otherwise the one from the environment variables."""
+    if provider and model:
+        api_key = read_key(token, provider)
         if provider == "anthropic":
             return ChatAnthropic(
-                model_name=row["model"],
+                model_name=model,
                 api_key=api_key,
                 base_url=BASE_URLS[provider],
                 max_tokens_to_sample=MAX_ANSWER_TOKENS,
@@ -106,7 +119,7 @@ def create_model(token: str) -> BaseChatModel:
             )
         if provider == "openai":
             return ChatOpenAI(
-                model=row["model"],
+                model=model,
                 api_key=api_key,
                 base_url=BASE_URLS[provider],
                 max_completion_tokens=MAX_ANSWER_TOKENS,
@@ -115,12 +128,12 @@ def create_model(token: str) -> BaseChatModel:
                 # Not every current model can use tools with the older chat completions.
                 use_responses_api=True,
             )
-        return _openai_compatible(BASE_URLS[provider], row["model"], api_key)
+        return _openai_compatible(BASE_URLS[provider], model, api_key)
     if settings.llm_base_url and settings.llm_model:
         return _openai_compatible(settings.llm_base_url, settings.llm_model, settings.llm_api_key)
     raise HTTPException(
         status.HTTP_503_SERVICE_UNAVAILABLE,
-        "Nova hat noch keinen API-Key. Trage ihn in den Einstellungen ein.",
+        "Für diesen KI-Mitarbeiter ist noch kein Modell gewählt. Wähle es unter „Anpassen“.",
     )
 
 

@@ -14,6 +14,14 @@ from app.documents import MAX_FILE_SIZE, PART_LENGTH, DocumentError, extract_tex
 from app.main import app
 
 client = TestClient(app, headers={"Authorization": "Bearer token-of-mia"})
+AGENT = {
+    "id": "a3343de1-9793-46ba-966c-b089649297d4",
+    "name": "Max",
+    "role": "",
+    "instructions": "",
+    "provider": None,
+    "model": None,
+}
 
 
 def make_docx() -> bytes:
@@ -81,7 +89,10 @@ def test_splits_without_losing_text(text: str) -> None:
 
 
 @pytest.mark.parametrize(("status_code", "expected"), [(200, 201), (409, 409)])
-def test_uploads_a_file(monkeypatch: pytest.MonkeyPatch, status_code: int, expected: int) -> None:
+@pytest.mark.parametrize("agent", [None, AGENT["id"]])
+def test_uploads_a_file(
+    monkeypatch: pytest.MonkeyPatch, status_code: int, expected: int, agent: str | None
+) -> None:
     calls: list[tuple[str, Any]] = []
 
     def request(method: str, url: str, **kwargs: Any) -> httpx.Response:
@@ -93,15 +104,26 @@ def test_uploads_a_file(monkeypatch: pytest.MonkeyPatch, status_code: int, expec
             "created_at": "2026-12-24T12:00:00Z",
         }
         is_upload = url.endswith("/rpc/add_document")
+        if url.endswith("/agents"):
+            return httpx.Response(200, json=[AGENT], request=httpx.Request(method, url))
         body = [saved] if is_upload else [{"name": "Mia", "companies": {"name": "M"}}]
         code = status_code if is_upload else 200
         return httpx.Response(code, json=body, request=httpx.Request(method, url))
 
     monkeypatch.setattr("httpx.request", request)
     monkeypatch.setattr(settings, "embedding_api_key", SecretStr(""))
-    response = client.post("/api/documents", files={"file": ("Urlaub.txt", b"31 Tage")})
+    response = client.post(
+        "/api/documents",
+        params={"agent_id": agent} if agent else {},
+        files={"file": ("Urlaub.txt", b"31 Tage")},
+    )
     assert response.status_code == expected
-    assert calls[-1][1] == {"file_name": "Urlaub.txt", "file_size": 7, "contents": ["31 Tage"]}
+    assert calls[-1][1] == {
+        "file_name": "Urlaub.txt",
+        "file_size": 7,
+        "contents": ["31 Tage"],
+        "agent": agent,
+    }
 
 
 def test_requires_login() -> None:

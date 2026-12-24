@@ -1,7 +1,7 @@
 import { type FormEvent, type KeyboardEvent, useState } from 'react'
-import { type ChatMessage, streamChat } from '../api.ts'
+import { type Agent, type ChatMessage, streamChat } from '../api.ts'
 
-export function NovaPage() {
+export function Chat({ agent }: { agent: Agent }) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [question, setQuestion] = useState('')
   const [error, setError] = useState('')
@@ -17,7 +17,7 @@ export function NovaPage() {
     setError('')
     setPending(true)
     try {
-      await streamChat(history, (answer) =>
+      await streamChat(agent.id, history, (answer) =>
         setMessages([...history, { role: 'assistant', content: answer }]),
       )
     } catch (reason) {
@@ -37,11 +37,10 @@ export function NovaPage() {
 
   return (
     <>
-      <h1>Nova</h1>
       <div className="messages" role="log" aria-busy={pending}>
         {messages.map((message, index) => (
           <p key={index} className={message.role}>
-            {message.content || 'Nova schreibt …'}
+            {message.content || `${agent.name} schreibt …`}
           </p>
         ))}
       </div>
@@ -59,8 +58,7 @@ export function NovaPage() {
         <button className="button" disabled={pending}>
           Senden
         </button>
-        <p>Nova kennt die Dateien unter „Wissen“. KI-Antworten können falsch sein. Der Verlauf wird
-          nicht gespeichert.</p>
+        <p>KI-Antworten können falsch sein. Der Verlauf wird nicht gespeichert.</p>
       </form>
     </>
   )

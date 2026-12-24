@@ -30,9 +30,9 @@ npm run dev
 
 Die Seite läuft dann unter <http://localhost:5173> und nutzt die Daten aus LAPS2.
 
-## Nova einrichten
+## KI-Mitarbeiter einrichten
 
-Nova ist der KI-Agent im Menü. Er ist mit LangChain gebaut, das intern LangGraph nutzt.
+KI-Mitarbeiter legt jede Firma selbst unter **Team** an, neuer Code ist dafür nicht nötig. Jeder hat Name, Aufgabe, Anweisungen, Modell, Chat und eigenes Wissen, gespeichert in der Tabelle `agents`. Nova ist der erste Eintrag. Alle nutzen denselben Agenten in `backend/app/agent.py`, gebaut mit LangChain, das intern LangGraph nutzt. Die Grundregeln stehen dort fest, die Anweisungen einer Firma kommen dazu.
 
 ### Einmalig: Schlüssel für die Verschlüsselung
 
@@ -45,13 +45,13 @@ uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_
 
 Auf dem eigenen Rechner steht er in `backend/.env` (`SETTINGS_ENCRYPTION_KEY=...`), online in Vercel unter **Settings > Environment Variables** als **Sensitive** und nur für **Production**. Überall, wo dieselbe Datenbank genutzt wird, muss derselbe Wert stehen. Geht er verloren, müssen die Firmen ihre API-Keys neu eintragen. Er gehört nie ins Repository.
 
-### API-Key einer Firma
+### API-Keys einer Firma
 
-Unter **Einstellungen > KI-Agent Nova** Anbieter wählen, API-Key eintragen, **Modelle laden**, Modell wählen und speichern. Der Key gilt für die ganze Firma. Möglich sind OpenAI, Anthropic, Google und Mistral. Beim Anbieter ein Ausgabenlimit setzen, denn die App begrenzt die Zahl der Anfragen pro Benutzer noch nicht.
+Unter **Einstellungen** gibt es pro Anbieter (OpenAI, Anthropic, Google, Mistral) einen API-Key für die ganze Firma. Der Server speichert ihn nur, wenn der Anbieter ihn annimmt. Danach lassen sich Anbieter und Modell bei jedem KI-Mitarbeiter unter **Anpassen** wählen. Beim Anbieter ein Ausgabenlimit setzen, denn die App begrenzt die Zahl der Anfragen pro Benutzer noch nicht.
 
 ### Ohne eigenen API-Key, zum Beispiel lokal mit Ollama
 
-Firmen ohne eigenen Key nutzen das Modell aus `LLM_BASE_URL`, `LLM_MODEL` und `LLM_API_KEY`, falls diese gesetzt sind. Jeder Anbieter mit OpenAI-kompatibler API passt. Mit Ollama (Standard-Port 11434):
+KI-Mitarbeiter ohne gewähltes Modell nutzen das Modell aus `LLM_BASE_URL`, `LLM_MODEL` und `LLM_API_KEY`, falls diese gesetzt sind. Jeder Anbieter mit OpenAI-kompatibler API passt. Mit Ollama (Standard-Port 11434):
 
 ```sh
 cd backend
@@ -60,9 +60,11 @@ LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen3:4b-instruct uv run uvicor
 
 ### Wissen
 
-Unter **Wissen** lassen sich PDF, Word (.docx), Excel (.xlsx), TXT, MD und CSV bis 4 MB hochladen, denn Vercel nimmt höchstens 4,5 MB pro Anfrage an. Gespeichert wird nur der Text, nicht die Datei selbst. Eingescannte Seiten ohne Text gehen nicht.
+Dateien unter **Wissen** kennen alle KI-Mitarbeiter der Firma. Dateien unter **Eigenes Wissen** kennt nur der jeweilige KI-Mitarbeiter. Das trennt die KI-Mitarbeiter, nicht die Benutzer: Jeder in der Firma kann alle Dateien verwalten.
 
-Zu jeder Frage sucht der Server passende Textstellen und gibt sie dem Modell mit. Zusätzlich kann Nova selbst suchen und ganze Dateien lesen. Gesucht wird nach Wörtern (Volltextsuche von PostgreSQL) und nach Bedeutung (Vektoren mit `pgvector`), beide Ergebnisse werden zusammengeführt.
+Es lassen sich PDF, Word (.docx), Excel (.xlsx), TXT, MD und CSV bis 4 MB hochladen, denn Vercel nimmt höchstens 4,5 MB pro Anfrage an. Gespeichert wird nur der Text, nicht die Datei selbst. Eingescannte Seiten ohne Text gehen nicht.
+
+Zu jeder Frage sucht der Server passende Textstellen und gibt sie dem Modell mit. Zusätzlich kann der KI-Mitarbeiter selbst suchen und ganze Dateien lesen. Gesucht wird nach Wörtern (Volltextsuche von PostgreSQL) und nach Bedeutung (Vektoren mit `pgvector`), beide Ergebnisse werden zusammengeführt.
 
 Die Vektoren entstehen beim Hochladen mit einem zentralen Embedding-Modell, unabhängig vom Anbieter der Firma. Das Backend liest dafür:
 
@@ -102,7 +104,7 @@ Jede Änderung kommt als neue Datei nach `supabase/migrations/` und wird unter d
 
 ## Online stellen
 
-Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen braucht nur Nova.
+Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen brauchen nur die KI-Mitarbeiter.
 
 Das Vercel-Projekt muss der Besitzer des Repositorys anlegen, solange es zu einem persönlichen GitHub-Konto gehört. Das Repository ist öffentlich. Würde es wieder privat, veröffentlicht Vercel im Hobby-Tarif nur Commits des Besitzers.
 

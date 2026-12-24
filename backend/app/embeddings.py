@@ -85,9 +85,9 @@ def embed_missing(token: str, max_batches: int) -> None:
         logger.warning("Saving embeddings failed: %s", error.status_code)
 
 
-def search(token: str, text: str) -> list[dict[str, Any]]:
-    """Searches by words and by meaning, or only by words if there is no vector."""
-    query: dict[str, str] = {"search_text": text}
+def search(token: str, agent_id: str, text: str) -> list[dict[str, Any]]:
+    """Searches what the agent may know, by words and, if there is a vector, by meaning."""
+    query: dict[str, str] = {"search_text": text, "agent": agent_id}
     if is_configured():
         try:
             query |= {"search_embedding": embed([text])[0], "model": settings.embedding_model}

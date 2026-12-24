@@ -14,14 +14,20 @@ function formatSize(bytes: number): string {
   return `${Math.max(value, 0.1).toLocaleString('de-DE', { maximumFractionDigits: 1 })} ${unit}`
 }
 
-export function KnowledgePage() {
+interface Props {
+  /** Without an agent, the files belong to the whole company. */
+  agentId?: string
+  description: string
+}
+
+export function KnowledgeFiles({ agentId, description }: Props) {
   const [documents, setDocuments] = useState<KnowledgeDocument[]>()
   const [errors, setErrors] = useState<string[]>([])
   const [uploading, setUploading] = useState('')
 
   const load = useCallback(
-    () => fetchDocuments().then(setDocuments, (reason: Error) => setErrors([reason.message])),
-    [],
+    () => fetchDocuments(agentId).then(setDocuments, (reason: Error) => setErrors([reason.message])),
+    [agentId],
   )
 
   useEffect(() => {
@@ -37,7 +43,7 @@ export function KnowledgePage() {
       setUploading(file.name)
       try {
         if (file.size > MAX_FILE_SIZE) throw new Error('Die Datei ist größer als 4 MB.')
-        await uploadDocument(file)
+        await uploadDocument(file, agentId)
       } catch (reason) {
         failed.push(`${file.name}: ${(reason as Error).message}`)
       }
@@ -50,7 +56,7 @@ export function KnowledgePage() {
   }
 
   async function handleDelete(document: KnowledgeDocument) {
-    if (!window.confirm(`„${document.name}“ löschen? Nova kennt die Datei dann nicht mehr.`)) return
+    if (!window.confirm(`„${document.name}“ wirklich löschen?`)) return
     setErrors([])
     try {
       await deleteDocument(document.id)
@@ -62,11 +68,9 @@ export function KnowledgePage() {
 
   return (
     <>
-      <h1>Wissen</h1>
       <section className="upload">
         <p>
-          Nova kann alle Dateien lesen, die hier liegen. Möglich sind PDF, Word, Excel, TXT, MD und
-          CSV bis 4 MB.
+          {description} Möglich sind PDF, Word, Excel, TXT, MD und CSV bis 4 MB.
         </p>
         <label className="button" aria-disabled={uploading !== ''}>
           Dateien hochladen
@@ -99,7 +103,7 @@ export function KnowledgePage() {
       {documents?.length === 0 && (
         <section className="empty">
           <h2>Noch kein Wissen hinterlegt</h2>
-          <p>Lade die erste Datei hoch, damit Nova Fragen dazu beantworten kann.</p>
+          <p>Lade die erste Datei hoch, um Fragen dazu stellen zu können.</p>
         </section>
       )}
       {documents && documents.length > 0 && (

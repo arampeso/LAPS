@@ -23,9 +23,23 @@ export interface ChatMessage {
 
 export type Provider = 'openai' | 'anthropic' | 'google' | 'mistral'
 
-export interface AgentSettings {
-  provider: Provider
-  model: string
+export const PROVIDERS: Record<Provider, string> = {
+  openai: 'OpenAI',
+  anthropic: 'Anthropic (Claude)',
+  google: 'Google (Gemini)',
+  mistral: 'Mistral',
+}
+
+export interface AgentDetails {
+  name: string
+  role: string
+  instructions: string
+  provider: Provider | null
+  model: string | null
+}
+
+export interface Agent extends AgentDetails {
+  id: string
 }
 
 export interface KnowledgeDocument {
@@ -131,31 +145,52 @@ async function request<T>(path: string, method = 'GET', body?: object): Promise<
   return response.status === 204 ? (undefined as T) : response.json()
 }
 
-export function fetchAgent(): Promise<AgentSettings | null> {
-  return request('/api/agent')
+export function fetchAgents(): Promise<Agent[]> {
+  return request('/api/agents')
 }
 
-/** Without a key, the server uses the stored one. */
-export function fetchModels(provider: Provider, apiKey: string): Promise<string[]> {
-  return request('/api/agent/models', 'POST', { provider, api_key: apiKey || null })
+export function createAgent(details: AgentDetails): Promise<Agent> {
+  return request('/api/agents', 'POST', details)
 }
 
-export function saveAgent(settings: AgentSettings, apiKey: string): Promise<AgentSettings> {
-  return request('/api/agent', 'PUT', { ...settings, api_key: apiKey || null })
+export function updateAgent(id: string, details: AgentDetails): Promise<Agent> {
+  return request(`/api/agents/${id}`, 'PUT', details)
 }
 
-export function deleteAgent(): Promise<void> {
-  return request('/api/agent', 'DELETE')
+export function deleteAgent(id: string): Promise<void> {
+  return request(`/api/agents/${id}`, 'DELETE')
 }
 
-export function fetchDocuments(): Promise<KnowledgeDocument[]> {
-  return request('/api/documents')
+/** Returns the providers that have a key, never the keys. */
+export function fetchKeys(): Promise<Provider[]> {
+  return request('/api/keys')
 }
 
-export function uploadDocument(file: File): Promise<KnowledgeDocument> {
+export function saveKey(provider: Provider, apiKey: string): Promise<void> {
+  return request(`/api/keys/${provider}`, 'PUT', { api_key: apiKey })
+}
+
+export function deleteKey(provider: Provider): Promise<void> {
+  return request(`/api/keys/${provider}`, 'DELETE')
+}
+
+export function fetchModels(provider: Provider): Promise<string[]> {
+  return request(`/api/keys/${provider}/models`)
+}
+
+/** Without an agent, these are the files of the whole company. */
+function documentsPath(agentId?: string): string {
+  return agentId ? `/api/documents?agent_id=${agentId}` : '/api/documents'
+}
+
+export function fetchDocuments(agentId?: string): Promise<KnowledgeDocument[]> {
+  return request(documentsPath(agentId))
+}
+
+export function uploadDocument(file: File, agentId?: string): Promise<KnowledgeDocument> {
   const form = new FormData()
   form.append('file', file)
-  return request('/api/documents', 'POST', form)
+  return request(documentsPath(agentId), 'POST', form)
 }
 
 export function deleteDocument(id: string): Promise<void> {
@@ -164,6 +199,7 @@ export function deleteDocument(id: string): Promise<void> {
 
 /** Calls onAnswer with the whole answer so far whenever a new piece arrives. */
 export async function streamChat(
+  agentId: string,
   messages: ChatMessage[],
   onAnswer: (answer: string) => void,
 ): Promise<void> {
@@ -179,7 +215,7 @@ export async function streamChat(
         Authorization: `Bearer ${data.session.access_token}`,
       },
       // The server accepts 11 messages. An odd number keeps a question at the start.
-      body: JSON.stringify({ messages: messages.slice(-11) }),
+      body: JSON.stringify({ agent_id: agentId, messages: messages.slice(-11) }),
     })
     if (response.status === 401) throw new ChatError(LOGGED_OUT)
     if (!response.ok) throw new ChatError((await readDetail(response)) ?? NO_ANSWER)
