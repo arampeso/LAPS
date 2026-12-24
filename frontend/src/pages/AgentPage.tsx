@@ -1,8 +1,9 @@
-import { useState } from 'react'
-import { Navigate, NavLink, useNavigate, useParams } from 'react-router'
-import { type Agent, deleteAgent, updateAgent } from '../api.ts'
+import { Navigate, NavLink, useParams } from 'react-router'
+import { type Agent, updateAgent } from '../api.ts'
 import { AgentForm } from '../components/AgentForm.tsx'
 import { Chat } from '../components/Chat.tsx'
+import { Connections } from '../components/Connections.tsx'
+import { DeleteAgent } from '../components/DeleteAgent.tsx'
 import { KnowledgeFiles } from '../components/KnowledgeFiles.tsx'
 
 interface Props {
@@ -28,6 +29,7 @@ export function AgentPage({ agents, onSaved, onDeleted }: Props) {
           Chat
         </NavLink>
         <NavLink to={`${path}/wissen`}>Eigenes Wissen</NavLink>
+        <NavLink to={`${path}/connections`}>Connections</NavLink>
         <NavLink to={`${path}/einstellungen`}>Anpassen</NavLink>
       </nav>
       {/* Stays in the page while another tab is open, so the conversation is kept. */}
@@ -41,6 +43,7 @@ export function AgentPage({ agents, onSaved, onDeleted }: Props) {
           description={`Diese Dateien kennt nur ${agent.name}. Das Wissen der Firma kommt automatisch dazu.`}
         />
       )}
+      {tab === 'connections' && <Connections key={agent.id} agent={agent} />}
       {tab === 'einstellungen' && (
         <>
           <AgentForm
@@ -49,39 +52,14 @@ export function AgentPage({ agents, onSaved, onDeleted }: Props) {
             submitLabel="Speichern"
             onSubmit={async (details) => onSaved(await updateAgent(agent.id, details))}
           />
-          <DeleteAgent key={`delete-${agent.id}`} agent={agent} onDeleted={onDeleted} />
+          <DeleteAgent
+            key={`delete-${agent.id}`}
+            agent={agent}
+            label="KI-Mitarbeiter löschen"
+            onDeleted={onDeleted}
+          />
         </>
       )}
     </>
-  )
-}
-
-function DeleteAgent({ agent, onDeleted }: { agent: Agent; onDeleted: Props['onDeleted'] }) {
-  const navigate = useNavigate()
-  const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
-
-  async function handleDelete() {
-    const question = `${agent.name} mit allen eigenen Dateien löschen? Das Wissen der Firma bleibt.`
-    if (!window.confirm(question)) return
-    setError('')
-    setPending(true)
-    try {
-      await deleteAgent(agent.id)
-      await navigate('/')
-      onDeleted(agent.id)
-    } catch (reason) {
-      setError((reason as Error).message)
-      setPending(false)
-    }
-  }
-
-  return (
-    <div>
-      {error && <p role="alert">{error}</p>}
-      <button className="button quiet" disabled={pending} onClick={handleDelete}>
-        KI-Mitarbeiter löschen
-      </button>
-    </div>
   )
 }

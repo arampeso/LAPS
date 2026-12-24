@@ -40,9 +40,9 @@ function sentBody(method: string) {
   return JSON.parse(String(call?.[1]?.body))
 }
 
-function renderApp() {
+function renderApp(path = '/') {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <App />
     </MemoryRouter>,
   )
@@ -212,9 +212,94 @@ test('deletes an agent', async () => {
   renderApp()
   await userEvent.click(await screen.findByRole('link', { name: 'Nova' }))
   await userEvent.click(screen.getByRole('link', { name: 'Anpassen' }))
-  await userEvent.click(screen.getByRole('button', { name: 'KI-Mitarbeiter löschen' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Nova löschen' }))
   expect(await screen.findByText('Noch keine KI-Mitarbeiter')).toBeTruthy()
   expect(fetch).toHaveBeenCalledWith('/api/agents/nova', expect.anything())
+})
+
+test('deletes an agent from its block', async () => {
+  vi.stubGlobal('confirm', () => true)
+  vi.mocked(fetch).mockImplementation(
+    respond(
+      (_, init) => (init?.method === 'DELETE' ? new Response(null, { status: 204 }) : undefined),
+      [NOVA],
+    ),
+  )
+  renderApp()
+  await userEvent.click(await screen.findByRole('button', { name: 'Nova löschen' }))
+  expect(await screen.findByText('Noch keine KI-Mitarbeiter')).toBeTruthy()
+})
+
+test('publishes a draft with the text on the page', async () => {
+  const question = vi.fn(() => true)
+  vi.stubGlobal('confirm', question)
+  const post = {
+    id: 'post',
+    connection_id: 'page',
+    text: 'Hallo',
+    status: 'draft',
+    error: null,
+    link: null,
+    created_at: '2026-12-24T12:00:00Z',
+    image_url: null,
+  }
+  vi.mocked(fetch).mockImplementation(
+    respond(
+      (path) => {
+        if (path === '/api/agents/nova/connections') {
+          return Response.json([
+            { id: 'page', platform: 'facebook', account_name: 'Muster', auto_publish: false },
+            { id: 'insta', platform: 'instagram', account_name: 'muster', auto_publish: false },
+          ])
+        }
+        if (path === '/api/agents/nova/posts') {
+          return Response.json([post, { ...post, id: 'second', connection_id: 'insta' }])
+        }
+        if (path === '/api/posts/post/publish') {
+          post.status = 'published'
+          return new Response(null, { status: 204 })
+        }
+      },
+      [NOVA],
+    ),
+  )
+  renderApp()
+  await userEvent.click(await screen.findByRole('link', { name: 'Nova' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Connections' }))
+  const [first, second] = within(await screen.findByRole('list', { name: 'Beiträge' })).getAllByRole(
+    'listitem',
+  )
+  const button = { name: 'Veröffentlichen' }
+  // Instagram needs an image first.
+  expect(within(second).getByRole<HTMLButtonElement>('button', button).disabled).toBe(true)
+  await userEvent.type(within(first).getByLabelText('Text des Beitrags'), ' Welt')
+  await userEvent.click(within(first).getByRole('button', button))
+  expect(await within(first).findByText('Veröffentlicht')).toBeTruthy()
+  expect(question).toHaveBeenCalledOnce()
+  expect(sentBody('POST')).toEqual({ text: 'Hallo Welt' })
+})
+
+test('only finishes a login at Meta that was started here', async () => {
+  const finish = vi.fn()
+  vi.mocked(fetch).mockImplementation(
+    respond(
+      (path) => {
+        if (path !== '/api/connections/meta') return undefined
+        finish()
+        return Response.json({ agent_id: 'nova' })
+      },
+      [NOVA],
+    ),
+  )
+  renderApp('/connections/meta?code=abc&state=foreign')
+  expect((await screen.findByRole('alert')).textContent).toContain('ungültig')
+  expect(finish).not.toHaveBeenCalled()
+  cleanup()
+
+  sessionStorage.setItem('laps-meta-state', 'mine')
+  renderApp('/connections/meta?code=abc&state=mine')
+  expect(await screen.findByRole('heading', { name: 'Konten' })).toBeTruthy()
+  expect(finish).toHaveBeenCalledOnce()
 })
 
 test('uploads files and explains which one failed', async () => {

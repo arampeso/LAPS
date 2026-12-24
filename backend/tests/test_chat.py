@@ -1,5 +1,6 @@
 from collections.abc import Iterator, Sequence
 from typing import Any
+from uuid import UUID
 
 import pytest
 from cryptography.fernet import Fernet
@@ -10,10 +11,12 @@ from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, Tool
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from pydantic import SecretStr
 
-from app.ai.providers import Provider, create_model, encrypt
+from app.ai.providers import Provider, create_model
 from app.config import settings
+from app.encryption import encrypt
 from app.main import app
 from app.routes.auth import ProfileResponse, me
+from app.social.posts import Connection, Platform
 
 client = TestClient(app, headers={"Authorization": "Bearer token-of-mia"})
 AGENT_ID = "525539cd-4b6b-4d5d-a606-20d2f9da09be"
@@ -75,6 +78,7 @@ def logged_in(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[Any, ...]]
     monkeypatch.setattr("app.routes.agents.query_supabase", lambda *_: [AGENT])
     monkeypatch.setattr("app.ai.embeddings.query_supabase", query)
     monkeypatch.setattr(settings, "embedding_api_key", SecretStr(""))
+    monkeypatch.setattr("app.ai.agent.read_connections", lambda *_: [])
     app.dependency_overrides[me] = lambda: ProfileResponse(name="Mia", company_name="M")
     yield calls
     app.dependency_overrides.clear()
@@ -178,6 +182,65 @@ def test_reads_files_only_as_this_agent(
     assert client.post("/api/chat", json=QUESTION).status_code == 200
     assert logged_in[-1][2] == "rpc/read_document"
     assert logged_in[-1][4]["agent"] == AGENT_ID
+
+
+def connect(monkeypatch: pytest.MonkeyPatch, platform: Platform, auto: bool) -> list[str]:
+    """Connects an account and returns the list of what happens to it."""
+    connection = Connection(
+        id=UUID(AGENT_ID), platform=platform, account_name="Muster GmbH", auto_publish=auto
+    )
+    events: list[str] = []
+
+    def draft(_: str, agent_id: UUID, used: Connection, text: str) -> UUID:
+        assert (str(agent_id), used) == (AGENT_ID, connection)
+        events.append(f"draft {text}")
+        return UUID(AGENT_ID)
+
+    monkeypatch.setattr("app.ai.agent.read_connections", lambda *_: [connection])
+    monkeypatch.setattr("app.ai.agent.create_draft", draft)
+    monkeypatch.setattr("app.ai.agent.publish_post", lambda *_: events.append("published"))
+    return events
+
+
+@pytest.mark.parametrize(
+    ("platform", "auto", "expected"),
+    [
+        ("facebook", False, ["draft Hallo", "draft Welt"]),
+        ("instagram", False, ["draft Hallo", "draft Welt"]),
+        # Only the first post of an answer goes online without a person.
+        ("facebook", True, ["draft Hallo", "published", "draft Welt"]),
+    ],
+)
+def test_writes_posts(
+    monkeypatch: pytest.MonkeyPatch, platform: Platform, auto: bool, expected: list[str]
+) -> None:
+    events = connect(monkeypatch, platform, auto)
+    args = {"platform": platform, "account_name": "@muster gmbh", "text": " Hallo "}
+    call = {"name": "create_post", "args": args, "id": "1"}
+    model = use_model(
+        monkeypatch,
+        [
+            # The same post twice at once counts only once.
+            AIMessage("", tool_calls=[call, {**call, "id": "2"}]),
+            AIMessage("", tool_calls=[{**call, "args": {**args, "text": "Welt"}, "id": "3"}]),
+            AIMessage("Fertig."),
+        ],
+    )
+    assert client.post("/api/chat", json=QUESTION).text == "Fertig."
+    assert events == expected
+    assert "account_name=Muster GmbH" in str(model.seen[0][0].content)
+    result = str(model.seen[1][-1].content)
+    assert ("veröffentlicht." in result) and (("noch nicht" in result) is not auto)
+
+
+def test_only_posts_to_connected_accounts(monkeypatch: pytest.MonkeyPatch) -> None:
+    events = connect(monkeypatch, "facebook", True)
+    args = {"platform": "facebook", "account_name": "Andere Firma", "text": "Hallo"}
+    call = {"name": "create_post", "args": args, "id": "1"}
+    model = use_model(monkeypatch, [AIMessage("", tool_calls=[call]), AIMessage("Geht nicht.")])
+    client.post("/api/chat", json=QUESTION)
+    assert events == []
+    assert "Dieses Konto gibt es nicht" in str(model.seen[1][-1].content)
 
 
 def test_hides_unknown_agents(monkeypatch: pytest.MonkeyPatch) -> None:

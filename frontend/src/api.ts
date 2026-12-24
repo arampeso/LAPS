@@ -49,6 +49,25 @@ export interface KnowledgeDocument {
   created_at: string
 }
 
+export interface Connection {
+  id: string
+  platform: 'facebook' | 'instagram'
+  account_name: string
+  auto_publish: boolean
+}
+
+export interface Post {
+  id: string
+  connection_id: string
+  text: string
+  /** "publishing" also means that Meta gave no clear answer. */
+  status: 'draft' | 'publishing' | 'published'
+  error: string | null
+  link: string | null
+  created_at: string
+  image_url: string | null
+}
+
 export const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -195,6 +214,69 @@ export function uploadDocument(file: File, agentId?: string): Promise<KnowledgeD
 
 export function deleteDocument(id: string): Promise<void> {
   return request(`/api/documents/${id}`, 'DELETE')
+}
+
+export function fetchConnections(agentId: string): Promise<Connection[]> {
+  return request(`/api/agents/${agentId}/connections`)
+}
+
+export function setAutoPublish(id: string, enabled: boolean): Promise<Connection> {
+  return request(`/api/connections/${id}`, 'PATCH', { auto_publish: enabled })
+}
+
+export function deleteConnection(id: string): Promise<void> {
+  return request(`/api/connections/${id}`, 'DELETE')
+}
+
+const META_STATE = 'laps-meta-state'
+
+/** Returns the address of the login at Meta. */
+export async function startMetaLogin(agentId: string): Promise<string> {
+  const { url, state } = await request<{ url: string; state: string }>(
+    `/api/agents/${agentId}/connections/meta`,
+    'POST',
+    { redirect_uri: `${window.location.origin}/connections/meta` },
+  )
+  sessionStorage.setItem(META_STATE, state)
+  return url
+}
+
+/** Returns the agent the login was for. */
+export async function finishMetaLogin(code: string | null, state: string | null): Promise<string> {
+  const expected = sessionStorage.getItem(META_STATE)
+  sessionStorage.removeItem(META_STATE)
+  // Only finishes a login that this tab started, so nobody can slip in a foreign account.
+  if (!state || state !== expected) {
+    throw new Error('Diese Anmeldung bei Meta ist ungültig. Bitte starte sie neu.')
+  }
+  if (!code) throw new Error('Die Anmeldung bei Meta wurde abgebrochen.')
+  const result = await request<{ agent_id: string }>('/api/connections/meta', 'POST', {
+    code,
+    state,
+  })
+  return result.agent_id
+}
+
+export function fetchPosts(agentId: string): Promise<Post[]> {
+  return request(`/api/agents/${agentId}/posts`)
+}
+
+export function updatePost(id: string, text: string): Promise<Post> {
+  return request(`/api/posts/${id}`, 'PUT', { text })
+}
+
+export function uploadPostImage(id: string, file: File): Promise<Post> {
+  const form = new FormData()
+  form.append('file', file)
+  return request(`/api/posts/${id}/image`, 'PUT', form)
+}
+
+export function publishPost(id: string, text: string): Promise<void> {
+  return request(`/api/posts/${id}/publish`, 'POST', { text })
+}
+
+export function deletePost(id: string): Promise<void> {
+  return request(`/api/posts/${id}`, 'DELETE')
 }
 
 /** Calls onAnswer with the whole answer so far whenever a new piece arrives. */

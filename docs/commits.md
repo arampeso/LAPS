@@ -139,3 +139,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Die Schnittstellen aus `main.py` liegen jetzt nach Themen getrennt in `backend/app/routes/`, alles zur KI in `backend/app/ai/`. Im Frontend enthält `pages/` nur noch ganze Seiten, wiederverwendete Bausteine liegen in `components/`. Die README erklärt den Aufbau. Am Verhalten der App ändert sich nichts.
 
 **Warum so:** `main.py` enthielt alle Schnittstellen und wäre mit jeder neuen Funktion weiter gewachsen. Der Code wurde wortgleich verschoben, damit sich keine Fehler einschleichen. Die Migrationen bleiben unverändert, weil sie schon ausgeführt sind. `api.ts` und `index.css` bleiben je eine Datei, weil sie noch überschaubar sind.
+
+## 2026-12-24: feat(connections): Beiträge für Facebook und Instagram
+
+**Was:** Jeder KI-Mitarbeiter hat den neuen Bereich „Connections“. Dort verbindet man Facebook-Seiten und Instagram-Konten. Auf Wunsch schreibt der KI-Mitarbeiter im Chat Beiträge, die dort als Entwurf liegen und nach der Freigabe veröffentlicht werden. Für Facebook-Seiten lässt sich „Ohne Freigabe posten“ einschalten. KI-Mitarbeiter lassen sich jetzt auch direkt im Block unter „Team“ löschen, ihre Bilder werden mit entfernt. Neu sind die Umgebungsvariablen `META_APP_ID`, `META_APP_SECRET` und `META_CONFIG_ID` sowie eine Migration, die in LAPS2 schon ausgeführt ist.
+
+**Warum so:** Der Projektinhaber möchte, dass KI-Mitarbeiter selbst Beiträge erstellen und posten. Entwürfe sind der Standard, weil ein falscher Beitrag sofort öffentlich wäre. Aus demselben Grund geht ohne Freigabe höchstens ein Beitrag pro Antwort online, und ein Beitrag mit unklarer Antwort von Meta wird nicht erneut gesendet. Instagram verlangt ein Bild, das bisher ein Mensch hinzufügt. Die Zugangstoken sind verschlüsselt wie die API-Keys. Getestet wurde nur mit einem nachgebauten Meta. Offen: Test mit echten Konten, die Prüfung der App durch Meta, erzeugte Bilder und ein Zeitplan.

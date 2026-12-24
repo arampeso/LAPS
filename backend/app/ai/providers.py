@@ -3,7 +3,6 @@
 from typing import Literal
 
 import httpx
-from cryptography.fernet import Fernet, InvalidToken
 from fastapi import HTTPException, status
 from langchain_anthropic import ChatAnthropic
 from langchain_core.language_models import BaseChatModel
@@ -11,6 +10,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from app.config import settings
+from app.encryption import DecryptionError, decrypt
 from app.supabase import query_supabase
 
 Provider = Literal["openai", "anthropic", "google", "mistral"]
@@ -38,31 +38,6 @@ MAX_ANSWER_TOKENS = 4000
 TIMEOUT = 60
 
 
-def _cipher() -> Fernet:
-    try:
-        return Fernet(settings.settings_encryption_key.get_secret_value())
-    except ValueError:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            "Auf dem Server fehlt SETTINGS_ENCRYPTION_KEY, "
-            "deshalb sind API-Keys noch nicht nutzbar.",
-        ) from None
-
-
-def encrypt(api_key: SecretStr) -> str:
-    return _cipher().encrypt(api_key.get_secret_value().encode()).decode()
-
-
-def decrypt(encrypted: str) -> SecretStr:
-    try:
-        return SecretStr(_cipher().decrypt(encrypted).decode())
-    except InvalidToken:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            "Der gespeicherte API-Key ist nicht mehr lesbar. Bitte trage ihn neu ein.",
-        ) from None
-
-
 def read_key(token: str, provider: Provider) -> SecretStr:
     rows = query_supabase(
         token,
@@ -75,7 +50,13 @@ def read_key(token: str, provider: Provider) -> SecretStr:
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             f"Für {NAMES[provider]} fehlt der API-Key. Trage ihn in den Einstellungen ein.",
         )
-    return decrypt(rows[0]["encrypted_api_key"])
+    try:
+        return decrypt(rows[0]["encrypted_api_key"])
+    except DecryptionError:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Der gespeicherte API-Key ist nicht mehr lesbar. Bitte trage ihn neu ein.",
+        ) from None
 
 
 def list_models(provider: Provider, api_key: SecretStr) -> list[str]:

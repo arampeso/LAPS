@@ -4,6 +4,7 @@ import { type Agent, type CurrentUser, fetchAgents, fetchCurrentUser, logout } f
 import { Layout } from './components/Layout.tsx'
 import { AgentPage } from './pages/AgentPage.tsx'
 import { CompanyPage } from './pages/CompanyPage.tsx'
+import { ConnectMetaPage } from './pages/ConnectMetaPage.tsx'
 import { KnowledgePage } from './pages/KnowledgePage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { NewAgentPage } from './pages/NewAgentPage.tsx'
@@ -70,7 +71,17 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout agents={agents} user={user} onLogout={handleLogout} />}>
-        <Route index element={<TeamPage agents={agents} companyName={user.company_name} />} />
+        <Route
+          index
+          element={
+            <TeamPage
+              agents={agents}
+              companyName={user.company_name}
+              onDeleted={handleAgentDeleted}
+            />
+          }
+        />
+        <Route path="connections/meta" element={<ConnectMetaPage />} />
         <Route path="team/neu" element={<NewAgentPage onSaved={handleAgentSaved} />} />
         <Route
           path="team/:agentId/:tab?"

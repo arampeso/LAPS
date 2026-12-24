@@ -10,6 +10,8 @@ from app.ai.agent import AGENT_COLUMNS, Agent
 from app.ai.providers import Provider
 from app.routes.auth import Token
 from app.routes.fields import text
+from app.social.posts import read_image_paths
+from app.storage import delete_images
 from app.supabase import get_profile, query_supabase
 
 router = APIRouter()
@@ -73,4 +75,6 @@ def update_agent(agent_id: UUID, agent: AgentUpdate, token: Token) -> Agent:
 
 @router.delete("/api/agents/{agent_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_agent(agent_id: UUID, token: Token) -> None:
+    images = read_image_paths(token, "agent_id", agent_id)
     query_supabase(token, "DELETE", "agents", {"id": f"eq.{agent_id}"})
+    delete_images(token, images)

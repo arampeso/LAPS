@@ -8,6 +8,7 @@
 - `backend/`: Server mit FastAPI
   - `app/routes/`: Schnittstellen unter `/api`, eine Datei pro Thema
   - `app/ai/`: KI-Mitarbeiter, Anbieter, Embeddings und das Lesen von Dateien
+  - `app/social/`: Beiträge und die Anbindung an Meta
 - `supabase/migrations/`: Tabellen und Zugriffsregeln der Datenbank
 - `vercel.json`: Webseite und Server laufen gemeinsam auf Vercel, `/api` geht an den Server
 
@@ -81,6 +82,20 @@ Der gesamte Text der hochgeladenen Dateien und jede Suche gehen an den Anbieter 
 
 Fragen, Verlauf und gefundene Textstellen gehen an den eingestellten Anbieter. LAPS speichert den Verlauf nicht.
 
+### Connections: Facebook und Instagram
+
+Jeder KI-Mitarbeiter hat unter **Connections** eigene Konten. Im Chat schreibt er auf Wunsch Beiträge und legt sie dort als Entwurf ab. Ein Mensch gibt sie frei. Für Facebook-Seiten lässt sich **Ohne Freigabe posten** einschalten, dann geht höchstens ein Beitrag pro Antwort direkt online. Instagram braucht immer ein Bild, das ein Mensch hinzufügt.
+
+Einmalig richtet der Betreiber dafür eine App bei Meta ein:
+
+1. Auf <https://developers.facebook.com/apps> eine App für Unternehmen anlegen, mit Facebook Login, Pages API und Instagram API.
+2. Bei Facebook Login als gültige Weiterleitung `https://<Adresse der Webseite>/connections/meta` eintragen.
+3. App-ID und App-Geheimcode als `META_APP_ID` und `META_APP_SECRET` in `backend/.env` und in Vercel eintragen, den Geheimcode als **Sensitive**. Nutzt die App „Facebook Login for Business“, zusätzlich die ID der Konfiguration als `META_CONFIG_ID`.
+
+Nötige Berechtigungen: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish`. Ohne Prüfung durch Meta funktionieren nur Konten von Personen, die in der App eine Rolle haben. Für Konten anderer Firmen verlangt Meta eine App-Prüfung und eine Unternehmensverifizierung.
+
+Die Zugangstoken liegen verschlüsselt in `connections`, Bilder im privaten Bucket `post-images`. Meta bekommt für ein Bild einen Link, der nach einer Stunde abläuft. Antwortet Meta beim Veröffentlichen nicht eindeutig, bleibt der Beitrag auf „Unklar“ und wird nicht erneut gesendet, damit nichts doppelt erscheint.
+
 ## Prüfen
 
 ```sh
@@ -108,7 +123,7 @@ Jede Änderung kommt als neue Datei nach `supabase/migrations/` und wird unter d
 
 ## Online stellen
 
-Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen brauchen nur die KI-Mitarbeiter.
+Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen brauchen nur die KI-Mitarbeiter und ihre Connections.
 
 Das Vercel-Projekt muss der Besitzer des Repositorys anlegen, solange es zu einem persönlichen GitHub-Konto gehört. Das Repository ist öffentlich. Würde es wieder privat, veröffentlicht Vercel im Hobby-Tarif nur Commits des Besitzers.
 

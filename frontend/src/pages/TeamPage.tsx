@@ -1,12 +1,14 @@
 import { Link } from 'react-router'
 import type { Agent } from '../api.ts'
+import { DeleteAgent } from '../components/DeleteAgent.tsx'
 
 interface Props {
   agents: Agent[]
   companyName: string
+  onDeleted: (id: string) => void
 }
 
-export function TeamPage({ agents, companyName }: Props) {
+export function TeamPage({ agents, companyName, onDeleted }: Props) {
   return (
     <>
       <header>
@@ -26,6 +28,7 @@ export function TeamPage({ agents, companyName }: Props) {
               <span>{agent.role}</span>
               <span className="model">{agent.model ?? 'Noch kein Modell gewählt'}</span>
             </Link>
+            <DeleteAgent agent={agent} label="Löschen" onDeleted={onDeleted} />
           </li>
         ))}
         <li>

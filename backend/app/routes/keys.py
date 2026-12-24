@@ -6,7 +6,8 @@ from typing import Annotated
 from fastapi import APIRouter, status
 from pydantic import AfterValidator, BaseModel, SecretStr
 
-from app.ai.providers import Provider, encrypt, list_models, read_key
+from app.ai.providers import Provider, list_models, read_key
+from app.encryption import encrypt
 from app.routes.auth import Token
 from app.supabase import get_profile, query_supabase
 
