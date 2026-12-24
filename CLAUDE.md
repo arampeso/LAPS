@@ -23,6 +23,14 @@ Noch nicht festgelegt: Auswahl zwischen lokal und API pro KI-Mitarbeiter.
 
 Start, Prüfbefehle und Zugänge stehen in `docs/entwicklung.md`.
 
+## Zusammenarbeit
+
+- Auf Deutsch antworten, einfach und ohne Fachsprache. Bei Einstellungen jeden Klick einzeln nennen.
+- Vor jedem Push und jeder Änderung an der Datenbank fragen. Ein Push auf `main` geht sofort online.
+- Vor jedem Commit alle Prüfungen aus `docs/entwicklung.md` ausführen.
+- Das Repository ist öffentlich: Keine Schlüssel, Passwörter oder privaten Daten einchecken.
+- Was Firmen selbst einrichten, gehört auf die Webseite, nicht ins Backend oder zu Vercel.
+
 ## Dokumentation bei jedem Commit
 
 Vor jedem Commit einen Eintrag in `docs/commits.md` ergänzen und im selben Commit mit einchecken:
