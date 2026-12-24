@@ -59,4 +59,6 @@ Jede Änderung kommt als neue Datei nach `supabase/migrations/` und wird unter d
 
 Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen sind nicht nötig.
 
+Das Vercel-Projekt muss dem Besitzer des Repositorys gehören. Im Hobby-Tarif veröffentlicht Vercel aus einem privaten Repository nur Commits dieses Besitzers. Er sollte Pull Requests deshalb selbst mit **Create a merge commit** übernehmen. Vorschauen für Commits von anderen blockiert Vercel, das ist kein Fehler im Code.
+
 Supabase begrenzt die Anmeldeversuche pro IP-Adresse. Die Registrierung für Fremde muss in Supabase unter **Authentication > Sign In / Providers** ausgeschaltet sein (**Allow new users to sign up**).

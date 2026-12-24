@@ -73,3 +73,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** `vercel.json` stellt Webseite und Server gemeinsam unter einer Adresse bereit. `Dockerfile` und `compose.yaml` entfallen. README und `docs/entwicklung.md` beschreiben Aufbau, Start, Zugänge und Hosting.
 
 **Warum so:** Der Projektinhaber hat sich für Vercel entschieden. Vercel baut beide Teile selbst, und eine eigene Datenbank im Container ist mit Supabase nicht mehr nötig. Genutzt wird Vercel Services, weil Webseite und Server so ihre eigenen Abhängigkeiten behalten. Die Funktion ist bei Vercel noch in der Beta-Phase.
+
+## 2026-12-24: docs(betrieb): Veröffentlichung im Hobby-Tarif von Vercel beschreiben
+
+**Was:** `docs/entwicklung.md` erklärt, wer das Vercel-Projekt besitzen und Pull Requests übernehmen muss.
+
+**Warum so:** Vercel prüft im Hobby-Tarif bei privaten Repositorys den Autor des Commits. Bei einem Merge-Commit ist das die Person, die den Pull Request übernimmt.
