@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { type CurrentUser, fetchCurrentUser, logout } from './api.ts'
 import { Layout } from './Layout.tsx'
+import { CompanyPage } from './pages/CompanyPage.tsx'
 import { KnowledgePage } from './pages/KnowledgePage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
@@ -50,6 +51,7 @@ export function App() {
     <Routes>
       <Route element={<Layout user={user} onLogout={handleLogout} />}>
         <Route index element={<TeamPage companyName={user.company_name} />} />
+        <Route path="unternehmen" element={<CompanyPage companyName={user.company_name} />} />
         <Route path="wissen" element={<KnowledgePage />} />
         <Route path="einstellungen" element={<SettingsPage user={user} />} />
         <Route path="*" element={<Navigate to="/" replace />} />

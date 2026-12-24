@@ -91,3 +91,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** `CLAUDE.md` hat einen Abschnitt „Tech-Stack“ mit Frontend, Backend, Supabase, Vercel und den Prüfwerkzeugen. Noch nicht festgelegte Teile sind als offen genannt.
 
 **Warum so:** Der Projektinhaber möchte den jetzigen Tech-Stack in `CLAUDE.md` haben. Aufgenommen ist nur, was im Code tatsächlich verwendet wird. Beim Frontend stehen nur Hauptversionen, damit der Abschnitt nicht bei jedem Update veraltet. Befehle bleiben in `docs/entwicklung.md`, damit sie nicht doppelt gepflegt werden.
+
+## 2026-12-24: feat(frontend): Menüpunkt Unternehmen ohne Speichern
+
+**Was:** Neue Seite „Unternehmen“ mit Feldern für Firmenname, Branche, Kurzbeschreibung, Adresse, Webseite, E-Mail-Adresse und Telefon. Die Eingaben werden noch nicht gespeichert, darauf weist die Seite hin.
+
+**Warum so:** Der Projektinhaber möchte die Seite schon sehen, das Speichern soll später folgen. Dafür sind zuerst neue Felder in der Datenbank nötig. Einen Speichern-Knopf gibt es deshalb noch nicht, denn er könnte nichts tun. Der Firmenname ist aus der Anmeldung vorausgefüllt.

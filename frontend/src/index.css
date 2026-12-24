@@ -134,20 +134,26 @@ h2 {
   margin-bottom: 16px;
 }
 
-.login label {
+.login label,
+.company-form label {
   font-weight: 600;
 }
 
-.login input {
+.login input,
+.company-form input,
+.company-form textarea {
   width: 100%;
   min-height: 48px;
-  margin-bottom: 12px;
   padding: 0 14px;
   border: 1px solid var(--muted);
   border-radius: 8px;
   background: var(--bg);
   color: inherit;
   font: inherit;
+}
+
+.login input {
+  margin-bottom: 12px;
 }
 
 .login .button {
@@ -328,6 +334,24 @@ h2 {
 
 .details dt {
   color: var(--muted);
+}
+
+.company-form {
+  width: min(100%, 640px);
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+}
+
+.company-form > div {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+}
+
+.company-form textarea {
+  padding: 12px 14px;
+  resize: vertical;
 }
 
 @media (max-width: 760px) {

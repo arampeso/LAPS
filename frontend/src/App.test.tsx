@@ -73,6 +73,16 @@ test('navigates between pages and logs out', async () => {
   expect(await screen.findByRole('heading', { name: 'Anmelden' })).toBeTruthy()
 })
 
+test('shows the company fields without saving them', async () => {
+  renderApp()
+  await userEvent.click(await screen.findByRole('link', { name: 'Unternehmen' }))
+  expect(screen.getByLabelText<HTMLInputElement>('Firmenname').value).toBe('Musterfirma')
+  await userEvent.type(screen.getByLabelText('Adresse'), 'Musterweg 1')
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Adresse').value).toBe('Musterweg 1')
+  expect(screen.getByText('Deine Eingaben werden noch nicht gespeichert.')).toBeTruthy()
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
 test('offers a retry when the server is unreachable', async () => {
   vi.mocked(fetch).mockRejectedValueOnce(new TypeError())
   renderApp()
