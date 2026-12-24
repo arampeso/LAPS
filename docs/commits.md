@@ -1,0 +1,42 @@
+# Commit-Dokumentation
+
+Jeder Commit erhält hier einen Eintrag, der im selben Commit ergänzt wird. Neue Einträge stehen oben. Der Aufbau folgt dem Commit-Format aus `CLAUDE.md`.
+
+Ein Commit kann seinen eigenen Hash nicht enthalten. Einträge werden deshalb über Datum und Titel zugeordnet.
+
+## 2026-12-24: docs(projekt): Commit-Dokumentation in docs/commits.md anlegen
+
+- **Was:** `docs/commits.md` angelegt und die bisherigen Commits nachgetragen.
+- **Warum:** Zu jedem Commit soll die Dokumentation ergänzt werden. Bei den bisherigen Commits fehlte das.
+- **Warum so:** Eine fortlaufende Datei macht die Änderungen und ihre Gründe ohne Git lesbar.
+- **Alternativen:** Keine.
+- **Auswirkungen:** Jeder weitere Commit ergänzt hier einen Eintrag.
+
+## 2026-12-24: docs(projekt): Abschnitte zu Commit-Prüfung und offenen Punkten entfernen
+
+- **Was:** Die Abschnitte „Vor jedem Commit“ und „Offene Punkte“ aus `CLAUDE.md` entfernt.
+- **Warum:** Vom Projektinhaber so entschieden. Ein näherer Grund wurde nicht genannt.
+- **Warum so:** Die Abschnitte wurden direkt gelöscht, der übrige Inhalt bleibt unverändert.
+- **Alternativen:** Keine.
+- **Auswirkungen:** Die Prüfliste und die Vorgabe, bei den offenen Punkten nachzufragen, stehen nicht mehr in `CLAUDE.md`. Die offenen Fragen selbst sind nicht beantwortet.
+
+## 2026-12-24: docs(projekt): Claude.md in CLAUDE.md umbenennen
+
+- **Was:** `Claude.md` heißt jetzt `CLAUDE.md`. Der Inhalt ist unverändert.
+- **Warum:** Claude Code sucht nach `CLAUDE.md`. Auf Dateisystemen mit Unterscheidung von Groß- und Kleinschreibung, z. B. unter Linux, wird `Claude.md` nicht automatisch geladen.
+- **Warum so:** Die Umbenennung folgt dem erwarteten Dateinamen und braucht keine weitere Konfiguration.
+- **Alternativen:** Keine.
+- **Auswirkungen:** Keine.
+
+## 2026-12-24: docs(projekt): Projektrichtlinien in Claude.md ergänzen
+
+- **Was:** `Claude.md` mit Projektbeschreibung, vorgeschlagenem Tech-Stack, Sicherheits-, Code- und Commit-Regeln sowie offenen Punkten hinzugefügt.
+- **Warum:** Das Repository enthielt bisher nur die README. Die Vorgaben für die Entwicklung waren nicht versioniert.
+- **Warum so:** Eine Datei im Wurzelverzeichnis hält die Vorgaben an einem Ort zusammen und versioniert sie gemeinsam mit dem Code.
+- **Alternativen:** Keine.
+- **Auswirkungen:** Der Tech-Stack ist ein Vorschlag und noch nicht endgültig.
+
+## 2026-12-24: Initial commit
+
+- **Was:** Repository mit `README.md` angelegt.
+- Eine Begründung wurde im Commit nicht festgehalten.
