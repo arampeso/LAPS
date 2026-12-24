@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { type Agent, deleteAgent } from '../api.ts'
 
 interface Props {
   agent: Agent
-  label: string
+  label: ReactNode
   onDeleted: (id: string) => void
 }
 
@@ -31,6 +31,7 @@ export function DeleteAgent({ agent, label, onDeleted }: Props) {
       <button
         className="button quiet"
         aria-label={`${agent.name} löschen`}
+        title={`${agent.name} löschen`}
         disabled={pending}
         onClick={handleDelete}
       >

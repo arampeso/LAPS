@@ -37,6 +37,12 @@ export function Chat({ agent }: { agent: Agent }) {
 
   return (
     <>
+      {messages.length === 0 && (
+        <div className="welcome">
+          <h2>Womit kann {agent.name} dir helfen?</h2>
+          <p>Stell eine Frage zu euren Dateien oder gib {agent.name} eine Aufgabe.</p>
+        </div>
+      )}
       <div className="messages" role="log" aria-busy={pending}>
         {messages.map((message, index) => (
           <p key={index} className={message.role}>

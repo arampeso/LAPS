@@ -1,6 +1,7 @@
 import { Navigate, NavLink, useParams } from 'react-router'
 import { type Agent, updateAgent } from '../api.ts'
 import { AgentForm } from '../components/AgentForm.tsx'
+import { Avatar } from '../components/Avatar.tsx'
 import { Chat } from '../components/Chat.tsx'
 import { Connections } from '../components/Connections.tsx'
 import { DeleteAgent } from '../components/DeleteAgent.tsx'
@@ -20,9 +21,12 @@ export function AgentPage({ agents, onSaved, onDeleted }: Props) {
   const path = `/team/${agent.id}`
   return (
     <>
-      <header>
-        <h1>{agent.name}</h1>
-        {agent.role && <p className="subtitle">{agent.role}</p>}
+      <header className="agent-head">
+        <Avatar agent={agent} />
+        <div>
+          <h1>{agent.name}</h1>
+          {agent.role && <p className="subtitle">{agent.role}</p>}
+        </div>
       </header>
       <nav className="tabs" aria-label={agent.name}>
         <NavLink to={path} end>

@@ -145,3 +145,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Jeder KI-Mitarbeiter hat den neuen Bereich „Connections“. Dort verbindet man Facebook-Seiten und Instagram-Konten. Auf Wunsch schreibt der KI-Mitarbeiter im Chat Beiträge, die dort als Entwurf liegen und nach der Freigabe veröffentlicht werden. Für Facebook-Seiten lässt sich „Ohne Freigabe posten“ einschalten. KI-Mitarbeiter lassen sich jetzt auch direkt im Block unter „Team“ löschen, ihre Bilder werden mit entfernt. Neu sind die Umgebungsvariablen `META_APP_ID`, `META_APP_SECRET` und `META_CONFIG_ID` sowie eine Migration, die in LAPS2 schon ausgeführt ist.
 
 **Warum so:** Der Projektinhaber möchte, dass KI-Mitarbeiter selbst Beiträge erstellen und posten. Entwürfe sind der Standard, weil ein falscher Beitrag sofort öffentlich wäre. Aus demselben Grund geht ohne Freigabe höchstens ein Beitrag pro Antwort online, und ein Beitrag mit unklarer Antwort von Meta wird nicht erneut gesendet. Instagram verlangt ein Bild, das bisher ein Mensch hinzufügt. Die Zugangstoken sind verschlüsselt wie die API-Keys. Getestet wurde nur mit einem nachgebauten Meta. Offen: Test mit echten Konten, die Prüfung der App durch Meta, erzeugte Bilder und ein Zeitplan.
+
+## 2026-12-24: feat(frontend): Obere Leiste und lebendigeres Design
+
+**Was:** Oben steht eine gelbe Leiste mit Firmenname, Name des Benutzers und einem Zahnrad für die Einstellungen. Das Menü hat Symbole, jeder KI-Mitarbeiter eine eigene Farbe. Karten liegen auf einem getönten Grund, gelöscht wird über einen Papierkorb, und ein leerer Chat begrüßt den Benutzer.
+
+**Warum so:** Dem Projektinhaber war die Webseite zu schlicht, und er wünschte sich diese Leiste. Gelb, Schwarz und die Schrift bleiben, damit alles zur Anmeldeseite passt. Die Farbe eines KI-Mitarbeiters ergibt sich aus seiner ID, deshalb bleibt sie gleich und muss nicht gespeichert werden. „Einstellungen“ entfällt im Menü, weil es sonst doppelt vorkäme.
