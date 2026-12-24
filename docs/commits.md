@@ -4,6 +4,14 @@ Jeder Commit erhält hier einen Eintrag, der im selben Commit ergänzt wird. Neu
 
 Ein Commit kann seinen eigenen Hash nicht enthalten. Einträge werden deshalb über Datum und Titel zugeordnet.
 
+## 2026-12-24: feat(backend): Anmeldung mit Benutzern und Firmen
+
+- **Was:** FastAPI-Backend mit Anmeldung, Abmeldung und Abfrage des angemeldeten Benutzers. PostgreSQL speichert Firmen, Benutzer und Sitzungen. Benutzer werden mit `python -m app.create_user` angelegt.
+- **Warum:** Das Dashboard darf nur nach Anmeldung erreichbar sein, und jeder Benutzer gehört zu einer Firma.
+- **Warum so:** Die Sitzung liegt in der Datenbank, der Browser erhält nur ein HttpOnly-Cookie. Eine Abmeldung wirkt so sofort, und die Firma kommt immer aus der Anmeldung. In der Datenbank steht nur der Hash des Sitzungsschlüssels.
+- **Alternativen:** Asynchrone Datenbankzugriffe: für die wenigen kurzen Abfragen bisher unnötig.
+- **Auswirkungen:** Erste Migration. Neue Abhängigkeiten: FastAPI und Uvicorn (Server), SQLAlchemy, psycopg und Alembic (Datenbank und Migrationen), pydantic-settings (Konfiguration), pwdlib mit Argon2 (Passwörter), dazu pytest, httpx, ruff und mypy für die Prüfung. Offen: Begrenzung der Anmeldeversuche vor dem Betrieb im Internet.
+
 ## 2026-12-24: docs(projekt): Commit-Dokumentation in docs/commits.md anlegen
 
 - **Was:** `docs/commits.md` angelegt und die bisherigen Commits nachgetragen.
