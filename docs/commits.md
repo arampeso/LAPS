@@ -4,6 +4,14 @@ Jeder Commit erhält hier einen Eintrag, der im selben Commit ergänzt wird. Neu
 
 Ein Commit kann seinen eigenen Hash nicht enthalten. Einträge werden deshalb über Datum und Titel zugeordnet.
 
+## 2026-12-24: feat(frontend): Leeres Dashboard mit Anmeldung und Navigation
+
+- **Was:** Web-App mit Anmeldeseite, Navigation und den Seiten Team, Wissen und Einstellungen. Team und Wissen sind noch leer, die Einstellungen zeigen Firma und Benutzer. `docs/entwicklung.md` beschreibt Aufbau, Start und Tests.
+- **Warum:** Das Dashboard soll leer starten und danach Schritt für Schritt wachsen, zuerst mit dem Marketing-Agenten.
+- **Warum so:** Die leeren Plätze in der Teamübersicht sind nicht beschriftet, weil keine Abteilung fest verdrahtet sein soll. Die Schrift wird mitgeliefert, damit der Browser keine fremden Server anspricht.
+- **Alternativen:** Ein Knopf zum Anlegen von Agenten: weggelassen, weil er noch nichts tun könnte. Systemschriften statt Figtree: verworfen, weil die Seite dann je nach Gerät anders aussieht.
+- **Auswirkungen:** Neue Abhängigkeiten: React, React Router (Seiten), Figtree (Schrift), dazu Vite, TypeScript, oxlint, Vitest, jsdom und Testing Library für Entwicklung und Tests.
+
 ## 2026-12-24: feat(backend): Anmeldung mit Benutzern und Firmen
 
 - **Was:** FastAPI-Backend mit Anmeldung, Abmeldung und Abfrage des angemeldeten Benutzers. PostgreSQL speichert Firmen, Benutzer und Sitzungen. Benutzer werden mit `python -m app.create_user` angelegt.

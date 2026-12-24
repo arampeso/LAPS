@@ -1,0 +1,395 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #101418);
+  --side: light-dark(#f3f3f1, #181d22);
+  --ink: light-dark(#101418, #f2f3f3);
+  --muted: light-dark(#565d64, #a4abb1);
+  --line: light-dark(#d9dad8, #343b42);
+  --error: light-dark(#b3201b, #ff938c);
+  --accent: #ffd84a;
+  --on-accent: #101418;
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 'Figtree Variable', system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+h1 {
+  font-size: 32px;
+  line-height: 1.1;
+  font-weight: 750;
+}
+
+h2 {
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+[role='alert'] {
+  color: var(--error);
+}
+
+.brand {
+  font-size: 22px;
+  font-weight: 850;
+}
+
+.button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--bg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.button.quiet {
+  border-color: var(--line);
+  background: none;
+  color: inherit;
+}
+
+.notice {
+  min-height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+
+/* Login */
+
+.login {
+  min-height: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 40px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.claim {
+  max-width: 10em;
+  font-size: clamp(28px, 4.5vw, 60px);
+  line-height: 1.05;
+  font-weight: 800;
+  overflow-wrap: normal;
+}
+
+.login form {
+  align-self: center;
+  justify-self: center;
+  width: min(100%, 420px);
+  display: grid;
+  gap: 8px;
+  padding: 32px 24px;
+}
+
+.login h1 {
+  margin-bottom: 16px;
+}
+
+.login label {
+  font-weight: 600;
+}
+
+.login input {
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+
+.login .button {
+  margin-top: 8px;
+}
+
+/* Dashboard */
+
+.layout {
+  min-height: 100%;
+  display: grid;
+  grid-template-columns: 248px 1fr;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 28px 16px 20px;
+  background: var(--side);
+}
+
+.sidebar .brand {
+  padding: 0 12px;
+}
+
+.sidebar nav {
+  display: grid;
+  gap: 4px;
+}
+
+.sidebar a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: inherit;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.sidebar a:hover {
+  background: var(--line);
+}
+
+.sidebar a.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.account {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.account p {
+  padding: 0 12px;
+}
+
+.account strong,
+.account span {
+  display: block;
+}
+
+.account span {
+  color: var(--muted);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 40px clamp(20px, 5vw, 64px);
+}
+
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-bottom: 10vh;
+  text-align: center;
+}
+
+.empty p {
+  max-width: 26em;
+  color: var(--muted);
+}
+
+/* Organisation chart with empty seats */
+
+.chart {
+  width: min(100%, 460px);
+  display: grid;
+  justify-items: center;
+  margin-bottom: 32px;
+}
+
+.company {
+  max-width: 100%;
+  padding: 12px 22px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.seats {
+  position: relative;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  padding-top: 56px;
+}
+
+.seats::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 28px;
+  border-left: 2px solid var(--line);
+}
+
+.seats span {
+  position: relative;
+  height: 84px;
+  border: 2px dashed var(--muted);
+  border-radius: 10px;
+}
+
+.seats span::before {
+  content: '';
+  position: absolute;
+  top: -30px;
+  left: 50%;
+  height: 28px;
+  border-left: 2px solid var(--line);
+}
+
+/* Horizontal connector, half a gap wider than each seat. */
+.seats span::after {
+  content: '';
+  position: absolute;
+  top: -30px;
+  left: -12px;
+  right: -12px;
+  border-top: 2px solid var(--line);
+}
+
+.seats span:first-child::after {
+  left: 50%;
+}
+
+.seats span:last-child::after {
+  right: 50%;
+}
+
+.details {
+  max-width: 640px;
+  display: grid;
+  grid-template-columns: 160px 1fr;
+}
+
+.details dt,
+.details dd {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.details dt {
+  color: var(--muted);
+}
+
+@media (max-width: 760px) {
+  .login {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .login-brand {
+    padding: 24px;
+  }
+
+  .login form {
+    align-self: start;
+  }
+
+  .layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    height: auto;
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .sidebar nav {
+    display: flex;
+    flex-wrap: wrap;
+    order: 3;
+  }
+
+  .sidebar .brand {
+    padding: 0;
+  }
+
+  .account {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    margin: 0;
+  }
+
+  .account p {
+    padding: 0;
+  }
+
+  .content {
+    padding-top: 28px;
+  }
+
+  .details {
+    grid-template-columns: 1fr;
+  }
+
+  .details dt {
+    padding-bottom: 0;
+    border: 0;
+  }
+
+  .details dd {
+    padding-top: 0;
+  }
+}
