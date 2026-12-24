@@ -62,7 +62,16 @@ LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen3:4b-instruct uv run uvicor
 
 Unter **Wissen** lassen sich PDF, Word (.docx), Excel (.xlsx), TXT, MD und CSV bis 4 MB hochladen, denn Vercel nimmt höchstens 4,5 MB pro Anfrage an. Gespeichert wird nur der Text, nicht die Datei selbst. Eingescannte Seiten ohne Text gehen nicht.
 
-Zu jeder Frage sucht der Server passende Textstellen und gibt sie dem Modell mit. Zusätzlich kann Nova selbst suchen und ganze Dateien lesen. Gesucht wird nach Wörtern, nicht nach Bedeutung.
+Zu jeder Frage sucht der Server passende Textstellen und gibt sie dem Modell mit. Zusätzlich kann Nova selbst suchen und ganze Dateien lesen. Gesucht wird nach Wörtern (Volltextsuche von PostgreSQL) und nach Bedeutung (Vektoren mit `pgvector`), beide Ergebnisse werden zusammengeführt.
+
+Die Vektoren entstehen beim Hochladen mit einem zentralen Embedding-Modell, unabhängig vom Anbieter der Firma. Das Backend liest dafür:
+
+- `EMBEDDING_API_KEY`: geheimer Schlüssel von Mistral. Ohne ihn wird nur nach Wörtern gesucht.
+- `EMBEDDING_BASE_URL` und `EMBEDDING_MODEL`: nur für einen anderen Anbieter nötig, Standard ist Mistral mit `mistral-embed`. Das Modell muss 1024 Werte liefern, mit Ollama zum Beispiel `bge-m3`.
+
+Der Schlüssel steht wie `SETTINGS_ENCRYPTION_KEY` in `backend/.env` und in Vercel. Fehlen Vektoren, etwa weil der Schlüssel erst später kam oder ein Limit erreicht war, werden sie beim nächsten Hochladen und Chatten ergänzt. Nach einem Wechsel des Modells entstehen alle Vektoren so neu. Deshalb überall, wo dieselbe Datenbank genutzt wird, dasselbe Modell einstellen.
+
+Der gesamte Text der hochgeladenen Dateien und jede Suche gehen an den Anbieter der Embeddings.
 
 Fragen, Verlauf und gefundene Textstellen gehen an den eingestellten Anbieter. LAPS speichert den Verlauf nicht.
 

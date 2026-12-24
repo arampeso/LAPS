@@ -61,6 +61,8 @@ def logged_in(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[Any, ...]]
         return [{"name": "Urlaub.txt", "part": 1, "content": "Es gibt 31 Tage."}]
 
     monkeypatch.setattr("app.agent.query_supabase", query)
+    monkeypatch.setattr("app.embeddings.query_supabase", query)
+    monkeypatch.setattr(settings, "embedding_api_key", SecretStr(""))
     app.dependency_overrides[me] = lambda: ProfileResponse(name="Mia", company_name="M")
     yield calls
     app.dependency_overrides.clear()

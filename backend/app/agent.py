@@ -11,6 +11,7 @@ from langchain_core.messages import AIMessageChunk
 from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, Field, model_validator
 
+from app.embeddings import embed_missing, search
 from app.supabase import query_supabase
 
 # Fixed on the server, so users cannot change the instructions.
@@ -55,8 +56,7 @@ def _format_parts(rows: list[dict[str, Any]]) -> str:
 
 
 def _search(token: str, query: str) -> str:
-    rows = query_supabase(token, "POST", "rpc/search_documents", {}, {"search_text": query})
-    return _format_parts(rows) or "Keine Treffer."
+    return _format_parts(search(token, query)) or "Keine Treffer."
 
 
 def create_tools(token: str) -> list[BaseTool]:
@@ -64,10 +64,10 @@ def create_tools(token: str) -> list[BaseTool]:
 
     @tool
     def search_files(query: str) -> str:
-        """Durchsucht alle Dateien der Firma nach Stichwörtern und liefert passende Textstellen.
+        """Durchsucht alle Dateien der Firma und liefert passende Textstellen.
 
         Args:
-            query: Wenige aussagekräftige Stichwörter, gern mit Synonymen.
+            query: Eine kurze Frage oder aussagekräftige Stichwörter.
         """
         try:
             return _search(token, query)
@@ -119,6 +119,8 @@ def _system_prompt(token: str, question: str) -> str:
     names = [f"- {row['name']}" for row in rows[:MAX_LISTED_FILES]]
     if len(rows) > MAX_LISTED_FILES:
         names.append("- und weitere, die du über search_files findest")
+    # Continues where an upload stopped, for example at a rate limit of the provider.
+    embed_missing(token, max_batches=2)
     # Searching once in advance also gives small models access that rarely use their tools.
     found = _search(token, question)
     return "\n".join(

@@ -11,6 +11,7 @@ from pydantic import AfterValidator, BaseModel, Field, SecretStr, StringConstrai
 
 from app.agent import AgentError, ChatMessage, stream_answer
 from app.documents import DocumentError, extract_text, split_text
+from app.embeddings import BATCH_SIZE, embed_missing
 from app.providers import Provider, create_model, decrypt, encrypt, list_models, read_settings
 from app.supabase import get_profile, query_supabase
 
@@ -193,6 +194,8 @@ def upload_document(file: UploadFile, token: Token) -> DocumentResponse:
         if error.status_code == status.HTTP_409_CONFLICT:
             error.detail = "Eine Datei mit diesem Namen gibt es schon. Lösche sie zuerst."
         raise
+    # One batch more than the file needs, in case older files are still waiting.
+    embed_missing(token, max_batches=len(parts) // BATCH_SIZE + 2)
     return DocumentResponse.model_validate(rows[0])
 
 

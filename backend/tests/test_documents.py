@@ -6,8 +6,10 @@ import pytest
 from docx import Document
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
+from pydantic import SecretStr
 from pypdf import PdfWriter
 
+from app.config import settings
 from app.documents import MAX_FILE_SIZE, PART_LENGTH, DocumentError, extract_text, split_text
 from app.main import app
 
@@ -96,6 +98,7 @@ def test_uploads_a_file(monkeypatch: pytest.MonkeyPatch, status_code: int, expec
         return httpx.Response(code, json=body, request=httpx.Request(method, url))
 
     monkeypatch.setattr("httpx.request", request)
+    monkeypatch.setattr(settings, "embedding_api_key", SecretStr(""))
     response = client.post("/api/documents", files={"file": ("Urlaub.txt", b"31 Tage")})
     assert response.status_code == expected
     assert calls[-1][1] == {"file_name": "Urlaub.txt", "file_size": 7, "contents": ["31 Tage"]}
