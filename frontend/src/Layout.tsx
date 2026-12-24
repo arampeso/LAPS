@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
-import { type CurrentUser, logout } from './api.ts'
+import type { CurrentUser } from './api.ts'
 
 const PAGES = [
   { path: '/', label: 'Team' },
@@ -14,13 +13,6 @@ interface Props {
 }
 
 export function Layout({ user, onLogout }: Props) {
-  const [error, setError] = useState('')
-
-  function handleLogout() {
-    setError('')
-    logout().then(onLogout, (reason: Error) => setError(reason.message))
-  }
-
   return (
     <div className="layout">
       <header className="sidebar">
@@ -37,10 +29,9 @@ export function Layout({ user, onLogout }: Props) {
             <strong>{user.name}</strong>
             <span>{user.company_name}</span>
           </p>
-          <button className="button quiet" onClick={handleLogout}>
+          <button className="button quiet" onClick={onLogout}>
             Abmelden
           </button>
-          {error && <p role="alert">{error}</p>}
         </div>
       </header>
       <main className="content">

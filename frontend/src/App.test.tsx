@@ -1,71 +1,89 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App.tsx'
 
-const MIA = { name: 'Mia Muster', email: 'mia@example.com', company_name: 'Musterfirma' }
+const auth = vi.hoisted(() => ({
+  getSession: vi.fn(),
+  signInWithPassword: vi.fn(),
+  signOut: vi.fn(),
+}))
+vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth }) }))
 
-function mockApi(responses: Record<string, () => Response>) {
-  vi.stubGlobal('fetch', vi.fn(async (path: string) => responses[path]()))
-}
+const PROFILE = { name: 'Mia Muster', company_name: 'Musterfirma' }
+const SESSION = { data: { session: { access_token: 'token', user: { email: 'mia@example.com' } } } }
+const NO_SESSION = { data: { session: null } }
 
-function renderApp(path = '/') {
+function renderApp() {
   render(
-    <MemoryRouter initialEntries={[path]}>
+    <MemoryRouter>
       <App />
     </MemoryRouter>,
   )
 }
 
+async function submitLogin() {
+  await userEvent.type(await screen.findByLabelText('E-Mail-Adresse'), 'mia@example.com')
+  await userEvent.type(screen.getByLabelText('Passwort'), 'geheim')
+  await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }))
+}
+
+beforeEach(() => {
+  auth.getSession.mockResolvedValue(SESSION)
+  auth.signOut.mockResolvedValue({ error: null })
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json(PROFILE)))
+})
+
 afterEach(() => {
   cleanup()
+  vi.resetAllMocks()
   vi.unstubAllGlobals()
 })
 
 test('shows the login first and the empty team after logging in', async () => {
-  mockApi({
-    '/api/auth/me': () => new Response(null, { status: 401 }),
-    '/api/auth/login': () => Response.json(MIA),
-  })
+  auth.getSession.mockResolvedValueOnce(NO_SESSION)
+  auth.signInWithPassword.mockResolvedValue({ error: null })
   renderApp()
-  await userEvent.type(await screen.findByLabelText('E-Mail-Adresse'), MIA.email)
-  await userEvent.type(screen.getByLabelText('Passwort'), 'geheim')
-  await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }))
+  await submitLogin()
   expect(await screen.findByText('Noch keine KI-Mitarbeiter')).toBeTruthy()
+  expect(fetch).toHaveBeenCalledWith('/api/me', { headers: { Authorization: 'Bearer token' } })
 })
 
-test('shows an error for wrong credentials and allows another try', async () => {
-  mockApi({
-    '/api/auth/me': () => new Response(null, { status: 401 }),
-    '/api/auth/login': () => new Response(null, { status: 401 }),
-  })
+test.each([
+  [{ code: 'invalid_credentials', status: 400 }, 'Passwort ist falsch'],
+  [{ code: 'over_request_rate_limit', status: 429 }, 'Zu viele Versuche'],
+  [{ status: 0 }, 'nicht erreichbar'],
+])('explains a failed login and allows another try', async (error, message) => {
+  auth.getSession.mockResolvedValue(NO_SESSION)
+  auth.signInWithPassword.mockResolvedValue({ error })
   renderApp()
-  await userEvent.type(await screen.findByLabelText('E-Mail-Adresse'), MIA.email)
-  await userEvent.type(screen.getByLabelText('Passwort'), 'falsch')
-  const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Anmelden' })
-  await userEvent.click(button)
-  expect((await screen.findByRole('alert')).textContent).toContain('falsch')
-  expect(button.disabled).toBe(false)
+  await submitLogin()
+  expect((await screen.findByRole('alert')).textContent).toContain(message)
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Anmelden' }).disabled).toBe(false)
 })
 
 test('navigates between pages and logs out', async () => {
-  mockApi({
-    '/api/auth/me': () => Response.json(MIA),
-    '/api/auth/logout': () => new Response(null, { status: 204 }),
-  })
   renderApp()
   await userEvent.click(await screen.findByRole('link', { name: 'Wissen' }))
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Wissen')
   await userEvent.click(screen.getByRole('link', { name: 'Einstellungen' }))
-  expect(screen.getByText(MIA.email)).toBeTruthy()
+  expect(screen.getByText('mia@example.com')).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Abmelden' }))
   expect(await screen.findByRole('heading', { name: 'Anmelden' })).toBeTruthy()
 })
 
 test('offers a retry when the server is unreachable', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new TypeError()).mockResolvedValue(Response.json(MIA)))
+  vi.mocked(fetch).mockRejectedValueOnce(new TypeError())
   renderApp()
   await userEvent.click(await screen.findByRole('button', { name: 'Erneut versuchen' }))
   expect(await screen.findByText('Noch keine KI-Mitarbeiter')).toBeTruthy()
+})
+
+test('explains when the account has no company yet', async () => {
+  vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 403 }))
+  renderApp()
+  expect((await screen.findByRole('alert')).textContent).toContain('keiner Firma zugeordnet')
+  await userEvent.click(screen.getByRole('button', { name: 'Abmelden' }))
+  expect(await screen.findByRole('heading', { name: 'Anmelden' })).toBeTruthy()
 })

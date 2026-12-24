@@ -1,17 +1,11 @@
-from pathlib import Path
-
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="LAPS_", env_file=".env")
-
-    database_url: str
-    # Only disable for local development without HTTPS.
-    cookie_secure: bool = True
-    session_days: int = 7
-    # Built frontend. In development Vite serves it instead.
-    frontend_dir: Path | None = None
+    # Both values are public and also part of the frontend. Row level security in the
+    # database decides who can read what. Override them to use another Supabase project.
+    supabase_url: str = "https://tccrqppmonwwhpsqnwcd.supabase.co"
+    supabase_publishable_key: str = "sb_publishable_DKuNunpsmE22F6g_UoxHnA_4bN86iOX"
 
 
-settings = Settings()  # type: ignore[call-arg]  # database_url comes from the environment
+settings = Settings()

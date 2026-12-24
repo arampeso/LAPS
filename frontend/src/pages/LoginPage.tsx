@@ -1,8 +1,8 @@
 import { type FormEvent, useState } from 'react'
-import { type CurrentUser, login } from '../api.ts'
+import { login } from '../api.ts'
 
 interface Props {
-  onLogin: (user: CurrentUser) => void
+  onLogin: () => void
 }
 
 export function LoginPage({ onLogin }: Props) {
@@ -15,7 +15,8 @@ export function LoginPage({ onLogin }: Props) {
     setError('')
     setPending(true)
     try {
-      onLogin(await login(String(form.get('email')), String(form.get('password'))))
+      await login(String(form.get('email')), String(form.get('password')))
+      onLogin()
     } catch (reason) {
       setError((reason as Error).message)
       setPending(false)

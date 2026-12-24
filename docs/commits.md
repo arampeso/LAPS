@@ -61,3 +61,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Die gekürzte `CLAUDE.md` von `main` übernommen und die drei Einträge zum leeren Dashboard auf das neue Format umgestellt.
 
 **Warum so:** Das Format hatte sich auf `main` geändert, während das Dashboard entstand. Ein Merge erhält die schon veröffentlichten Commits des Branches.
+
+## 2026-12-24: feat(login): Anmeldung und Datenbank auf Supabase umstellen
+
+**Was:** Benutzer melden sich über Supabase Auth im Projekt LAPS2 an, Firmen und Profile liegen dort in der Datenbank. Der Server liefert unter `/api/me` Name und Firma. Die eigene Anmeldung mit SQLAlchemy, Alembic und pwdlib entfällt, neu ist `supabase-js` im Frontend.
+
+**Warum so:** Der Projektinhaber möchte Login und Datenbank über Supabase betreiben. Der Server reicht das Token des Benutzers weiter und braucht dadurch weder Datenbank-Passwort noch geheimen Schlüssel. Die Zugriffsregeln der Datenbank trennen die Firmen auch dann, wenn im Server ein Fehler steckt. Die Webseite meldet sich direkt bei Supabase an, damit dessen Begrenzung der Anmeldeversuche pro IP-Adresse greift.
