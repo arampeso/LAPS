@@ -12,8 +12,8 @@ from langchain_core.messages import AIMessageChunk
 from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, Field, model_validator
 
-from app.embeddings import embed_missing, search
-from app.providers import Provider
+from app.ai.embeddings import embed_missing, search
+from app.ai.providers import Provider
 from app.supabase import query_supabase
 
 # Fixed on the server. The instructions of a company only add to these rules.

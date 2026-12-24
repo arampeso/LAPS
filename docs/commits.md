@@ -133,3 +133,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Oben links steht der Firmenname statt „LAPS“, unten links nur noch der Name des Benutzers. In den Einstellungen führt ein Link „Ändern“ zur Seite „Unternehmen“.
 
 **Warum so:** Der Projektinhaber möchte dort den Namen sehen, den die Firma selbst festlegt. Geändert wird er weiter nur auf der Seite „Unternehmen“, damit es eine einzige Stelle dafür gibt. Unten entfällt er, weil er sonst doppelt im Menü stünde. Die Anmeldeseite zeigt weiter „LAPS“, denn vor der Anmeldung ist die Firma nicht bekannt.
+
+## 2026-12-24: refactor(projekt): Ordner in Backend und Frontend aufräumen
+
+**Was:** Die Schnittstellen aus `main.py` liegen jetzt nach Themen getrennt in `backend/app/routes/`, alles zur KI in `backend/app/ai/`. Im Frontend enthält `pages/` nur noch ganze Seiten, wiederverwendete Bausteine liegen in `components/`. Die README erklärt den Aufbau. Am Verhalten der App ändert sich nichts.
+
+**Warum so:** `main.py` enthielt alle Schnittstellen und wäre mit jeder neuen Funktion weiter gewachsen. Der Code wurde wortgleich verschoben, damit sich keine Fehler einschleichen. Die Migrationen bleiben unverändert, weil sie schon ausgeführt sind. `api.ts` und `index.css` bleiben je eine Datei, weil sie noch überschaubar sind.

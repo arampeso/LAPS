@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Navigate, NavLink, useNavigate, useParams } from 'react-router'
 import { type Agent, deleteAgent, updateAgent } from '../api.ts'
-import { AgentForm } from './AgentForm.tsx'
-import { Chat } from './Chat.tsx'
-import { KnowledgeFiles } from './KnowledgeFiles.tsx'
+import { AgentForm } from '../components/AgentForm.tsx'
+import { Chat } from '../components/Chat.tsx'
+import { KnowledgeFiles } from '../components/KnowledgeFiles.tsx'
 
 interface Props {
   agents: Agent[]

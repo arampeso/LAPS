@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router'
 import { type Agent, createAgent } from '../api.ts'
-import { AgentForm } from './AgentForm.tsx'
+import { AgentForm } from '../components/AgentForm.tsx'
 
 export function NewAgentPage({ onSaved }: { onSaved: (agent: Agent) => void }) {
   const navigate = useNavigate()

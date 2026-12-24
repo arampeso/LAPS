@@ -3,7 +3,11 @@
 ## Aufbau
 
 - `frontend/`: Webseite mit React, TypeScript und Vite
+  - `src/pages/`: eine Datei pro Seite
+  - `src/components/`: Bausteine, aus denen die Seiten bestehen
 - `backend/`: Server mit FastAPI
+  - `app/routes/`: Schnittstellen unter `/api`, eine Datei pro Thema
+  - `app/ai/`: KI-Mitarbeiter, Anbieter, Embeddings und das Lesen von Dateien
 - `supabase/migrations/`: Tabellen und Zugriffsregeln der Datenbank
 - `vercel.json`: Webseite und Server laufen gemeinsam auf Vercel, `/api` geht an den Server
 
@@ -32,7 +36,7 @@ Die Seite läuft dann unter <http://localhost:5173> und nutzt die Daten aus LAPS
 
 ## KI-Mitarbeiter einrichten
 
-KI-Mitarbeiter legt jede Firma selbst unter **Team** an, neuer Code ist dafür nicht nötig. Jeder hat Name, Aufgabe, Anweisungen, Modell, Chat und eigenes Wissen, gespeichert in der Tabelle `agents`. Nova ist der erste Eintrag. Alle nutzen denselben Agenten in `backend/app/agent.py`, gebaut mit LangChain, das intern LangGraph nutzt. Die Grundregeln stehen dort fest, die Anweisungen einer Firma kommen dazu.
+KI-Mitarbeiter legt jede Firma selbst unter **Team** an, neuer Code ist dafür nicht nötig. Jeder hat Name, Aufgabe, Anweisungen, Modell, Chat und eigenes Wissen, gespeichert in der Tabelle `agents`. Nova ist der erste Eintrag. Alle nutzen denselben Agenten in `backend/app/ai/agent.py`, gebaut mit LangChain, das intern LangGraph nutzt. Die Grundregeln stehen dort fest, die Anweisungen einer Firma kommen dazu.
 
 ### Einmalig: Schlüssel für die Verschlüsselung
 

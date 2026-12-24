@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { type Agent, type CurrentUser, fetchAgents, fetchCurrentUser, logout } from './api.ts'
-import { Layout } from './Layout.tsx'
+import { Layout } from './components/Layout.tsx'
 import { AgentPage } from './pages/AgentPage.tsx'
 import { CompanyPage } from './pages/CompanyPage.tsx'
-import { KnowledgeFiles } from './pages/KnowledgeFiles.tsx'
+import { KnowledgePage } from './pages/KnowledgePage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { NewAgentPage } from './pages/NewAgentPage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
@@ -83,12 +83,7 @@ export function App() {
           }
         />
         <Route path="unternehmen" element={<CompanyPage onSaved={loadUser} />} />
-        <Route path="wissen" element={
-            <>
-              <h1>Wissen</h1>
-              <KnowledgeFiles description="Das Wissen deiner Firma: Alle KI-Mitarbeiter kennen diese Dateien." />
-            </>
-          } />
+        <Route path="wissen" element={<KnowledgePage />} />
         <Route path="einstellungen" element={<SettingsPage user={user} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

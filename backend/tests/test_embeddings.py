@@ -4,8 +4,8 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
+from app.ai.embeddings import BATCH_SIZE, DIMENSIONS, embed_missing, search
 from app.config import settings
-from app.embeddings import BATCH_SIZE, DIMENSIONS, embed_missing, search
 
 
 @pytest.fixture(autouse=True)

@@ -9,8 +9,8 @@ from openpyxl import Workbook
 from pydantic import SecretStr
 from pypdf import PdfWriter
 
+from app.ai.files import MAX_FILE_SIZE, PART_LENGTH, DocumentError, extract_text, split_text
 from app.config import settings
-from app.documents import MAX_FILE_SIZE, PART_LENGTH, DocumentError, extract_text, split_text
 from app.main import app
 
 client = TestClient(app, headers={"Authorization": "Bearer token-of-mia"})

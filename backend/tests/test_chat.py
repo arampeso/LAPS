@@ -10,9 +10,10 @@ from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, Tool
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from pydantic import SecretStr
 
+from app.ai.providers import Provider, create_model, encrypt
 from app.config import settings
-from app.main import ProfileResponse, app, me
-from app.providers import Provider, create_model, encrypt
+from app.main import app
+from app.routes.auth import ProfileResponse, me
 
 client = TestClient(app, headers={"Authorization": "Bearer token-of-mia"})
 AGENT_ID = "525539cd-4b6b-4d5d-a606-20d2f9da09be"
@@ -70,9 +71,9 @@ def logged_in(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[Any, ...]]
             return [{"name": "Urlaub.txt"}]
         return [{"name": "Urlaub.txt", "part": 1, "content": "Es gibt 31 Tage."}]
 
-    monkeypatch.setattr("app.agent.query_supabase", query)
-    monkeypatch.setattr("app.main.query_supabase", lambda *_: [AGENT])
-    monkeypatch.setattr("app.embeddings.query_supabase", query)
+    monkeypatch.setattr("app.ai.agent.query_supabase", query)
+    monkeypatch.setattr("app.routes.agents.query_supabase", lambda *_: [AGENT])
+    monkeypatch.setattr("app.ai.embeddings.query_supabase", query)
     monkeypatch.setattr(settings, "embedding_api_key", SecretStr(""))
     app.dependency_overrides[me] = lambda: ProfileResponse(name="Mia", company_name="M")
     yield calls
@@ -83,7 +84,7 @@ def use_model(
     monkeypatch: pytest.MonkeyPatch, answers: Sequence[AIMessage | Exception]
 ) -> FakeModel:
     model = FakeModel(answers=list(answers), seen=[])
-    monkeypatch.setattr("app.main.create_model", lambda *_: model)
+    monkeypatch.setattr("app.routes.chat.create_model", lambda *_: model)
     return model
 
 
@@ -181,7 +182,7 @@ def test_reads_files_only_as_this_agent(
 
 def test_hides_unknown_agents(monkeypatch: pytest.MonkeyPatch) -> None:
     model = use_model(monkeypatch, [AIMessage("Hallo")])
-    monkeypatch.setattr("app.main.query_supabase", lambda *_: [])
+    monkeypatch.setattr("app.routes.agents.query_supabase", lambda *_: [])
     assert client.post("/api/chat", json=QUESTION).status_code == 404
     assert model.seen == []
 
@@ -203,7 +204,7 @@ def test_creates_the_model_of_the_agent(
 
     new_key()
     rows = [{"encrypted_api_key": encrypt(SecretStr("secret-key"))}]
-    monkeypatch.setattr("app.providers.query_supabase", lambda *_: rows)
+    monkeypatch.setattr("app.ai.providers.query_supabase", lambda *_: rows)
     model: Any = create_model("token", provider, "test-model")
     key = model.anthropic_api_key if provider == "anthropic" else model.openai_api_key
     assert key.get_secret_value() == "secret-key"

@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { CurrentUser } from '../api.ts'
-import { ApiKeys } from './ApiKeys.tsx'
+import { ApiKeys } from '../components/ApiKeys.tsx'
 
 export function SettingsPage({ user }: { user: CurrentUser }) {
   return (

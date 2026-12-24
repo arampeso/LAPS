@@ -6,9 +6,9 @@ from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
+from app.ai.providers import decrypt, encrypt
 from app.config import settings
 from app.main import app
-from app.providers import decrypt, encrypt
 
 client = TestClient(app, headers={"Authorization": "Bearer token-of-mia"})
 AGENT_ID = "525539cd-4b6b-4d5d-a606-20d2f9da09be"

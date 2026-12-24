@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router'
-import type { Agent, CurrentUser } from './api.ts'
+import type { Agent, CurrentUser } from '../api.ts'
 
 const PAGES = [
   { path: '/unternehmen', label: 'Unternehmen' },
