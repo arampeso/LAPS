@@ -151,3 +151,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Oben steht eine gelbe Leiste mit Firmenname, Name des Benutzers und einem Zahnrad für die Einstellungen. Das Menü hat Symbole, jeder KI-Mitarbeiter eine eigene Farbe. Karten liegen auf einem getönten Grund, gelöscht wird über einen Papierkorb, und ein leerer Chat begrüßt den Benutzer.
 
 **Warum so:** Dem Projektinhaber war die Webseite zu schlicht, und er wünschte sich diese Leiste. Gelb, Schwarz und die Schrift bleiben, damit alles zur Anmeldeseite passt. Die Farbe eines KI-Mitarbeiters ergibt sich aus seiner ID, deshalb bleibt sie gleich und muss nicht gespeichert werden. „Einstellungen“ entfällt im Menü, weil es sonst doppelt vorkäme.
+
+## 2026-12-24: feat(connections): Meta-App auf der Webseite einrichten
+
+**Was:** Jede Firma trägt App-ID und App-Geheimcode ihrer Meta-App unter „Connections“ oder „Einstellungen“ ein, eine Anleitung steht daneben. Die Umgebungsvariablen `META_APP_ID`, `META_APP_SECRET` und `META_CONFIG_ID` entfallen. Neu ist die Tabelle `meta_apps`, die Migration ist in LAPS2 schon ausgeführt.
+
+**Warum so:** Der Projektinhaber möchte Facebook und Instagram auf der Webseite einrichten und nicht auf dem Server. Der Geheimcode wird wie die API-Keys verschlüsselt und nie wieder angezeigt. LAPS prüft die Angaben vor dem Speichern bei Meta, damit Tippfehler sofort auffallen. Getestet wurde nur mit einem nachgebauten Meta. Offen: Test mit einer echten App.

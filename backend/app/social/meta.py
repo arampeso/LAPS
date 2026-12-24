@@ -8,8 +8,6 @@ from urllib.parse import urlencode
 import httpx
 from pydantic import BaseModel, SecretStr
 
-from app.config import settings
-
 VERSION = "v27.0"
 GRAPH_URL = f"https://graph.facebook.com/{VERSION}"
 LOGIN_URL = f"https://www.facebook.com/{VERSION}/dialog/oauth"
@@ -37,6 +35,13 @@ class MetaUnclearError(Exception):
     """There was no clear answer, so the post may be online or not."""
 
 
+class App(BaseModel):
+    app_id: str
+    secret: SecretStr
+    # Only for apps with "Facebook Login for Business".
+    config_id: str = ""
+
+
 class Account(BaseModel):
     platform: str
     account_id: str
@@ -44,20 +49,16 @@ class Account(BaseModel):
     token: SecretStr
 
 
-def is_configured() -> bool:
-    return bool(settings.meta_app_id and settings.meta_app_secret.get_secret_value())
-
-
-def login_url(redirect_uri: str, state: str) -> str:
+def login_url(app: App, redirect_uri: str, state: str) -> str:
     params = {
-        "client_id": settings.meta_app_id,
+        "client_id": app.app_id,
         "redirect_uri": redirect_uri,
         "state": state,
         "response_type": "code",
     }
     # Apps with "Facebook Login for Business" keep the permissions in a configuration.
-    if settings.meta_config_id:
-        params["config_id"] = settings.meta_config_id
+    if app.config_id:
+        params["config_id"] = app.config_id
     else:
         params["scope"] = ",".join(SCOPES)
     return f"{LOGIN_URL}?{urlencode(params)}"
@@ -95,22 +96,32 @@ def _call(method: str, path: str, values: dict[str, str]) -> dict[str, Any]:
     return body
 
 
-def read_accounts(code: str, redirect_uri: str) -> list[Account]:
+def check_app(app: App) -> None:
+    """Fails if Meta does not know this combination of app and secret."""
+    values = {**_credentials(app), "grant_type": "client_credentials"}
+    try:
+        _call("GET", "oauth/access_token", values)
+    except MetaUnclearError:
+        raise MetaError("Meta ist gerade nicht erreichbar.") from None
+
+
+def _credentials(app: App) -> dict[str, str]:
+    return {"client_id": app.app_id, "client_secret": app.secret.get_secret_value()}
+
+
+def read_accounts(app: App, code: str, redirect_uri: str) -> list[Account]:
     """Exchanges the code of a login for the pages and Instagram accounts the user chose."""
-    app = {
-        "client_id": settings.meta_app_id,
-        "client_secret": settings.meta_app_secret.get_secret_value(),
-    }
+    credentials = _credentials(app)
     try:
         login = _call(
-            "GET", "oauth/access_token", {**app, "redirect_uri": redirect_uri, "code": code}
+            "GET", "oauth/access_token", {**credentials, "redirect_uri": redirect_uri, "code": code}
         )
         # The tokens of pages only last if they come from a long-lived token.
         long_lived = _call(
             "GET",
             "oauth/access_token",
             {
-                **app,
+                **credentials,
                 "grant_type": "fb_exchange_token",
                 "fb_exchange_token": login["access_token"],
             },

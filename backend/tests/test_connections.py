@@ -23,9 +23,6 @@ JPEG = b"\xff\xd8\xff rest of the image"
 def configured(monkeypatch: pytest.MonkeyPatch) -> None:
     key = SecretStr(Fernet.generate_key().decode())
     monkeypatch.setattr(settings, "settings_encryption_key", key)
-    monkeypatch.setattr(settings, "meta_app_id", "app-id")
-    monkeypatch.setattr(settings, "meta_app_secret", SecretStr("app-secret"))
-    monkeypatch.setattr(settings, "meta_config_id", "")
     monkeypatch.setattr("app.social.meta.STATUS_PAUSE", 0)
 
 
@@ -48,6 +45,13 @@ class Services:
         self.meta: list[tuple[str, dict[str, str]]] = []
         self.answers: dict[str, httpx.Response | Exception] = {}
         self.saved: list[dict[str, str]] = []
+        self.apps = [
+            {
+                "app_id": "12345",
+                "encrypted_secret": encrypt(SecretStr("app-secret")),
+                "config_id": "",
+            }
+        ]
         self.images: list[tuple[str, str, Any]] = []
 
     def request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
@@ -74,6 +78,12 @@ class Services:
         elif path.endswith("/agents"):
             result = [{"id": AGENT_ID, "name": "Max", "role": "", "instructions": ""}]
             result[0] |= {"provider": None, "model": None}
+        elif path.endswith("/meta_apps"):
+            if method == "POST":
+                self.apps = [kwargs["json"]]
+            elif method == "DELETE":
+                self.apps = []
+            result = self.apps
         elif path.endswith("/connections") and method == "POST":
             self.saved = kwargs["json"]
         elif path.endswith("/posts"):
@@ -116,6 +126,7 @@ def test_connects_pages_and_instagram(monkeypatch: pytest.MonkeyPatch) -> None:
     query = parse_qs(urlparse(started["url"]).query)
     assert query["state"] == [started["state"]]
     assert "pages_manage_posts" in query["scope"][0]
+    assert query["client_id"] == ["12345"]
     assert "app-secret" not in started["url"]
     # Nobody can read or change what the login is for.
     assert AGENT_ID not in started["state"]
@@ -140,6 +151,7 @@ def test_connects_pages_and_instagram(monkeypatch: pytest.MonkeyPatch) -> None:
     result = client.post("/api/connections/meta", json={"code": "abc", "state": started["state"]})
     assert result.json() == {"agent_id": AGENT_ID}
     assert services.meta[0][1]["redirect_uri"] == REDIRECT["redirect_uri"]
+    assert services.meta[0][1]["client_secret"] == "app-secret"
     assert services.meta[1][1]["fb_exchange_token"] == "user-token"
     accounts = [(row["platform"], row["account_id"], row["account_name"]) for row in services.saved]
     assert accounts == [("facebook", "1", "Muster"), ("instagram", "2", "muster")]
@@ -163,9 +175,37 @@ def test_rejects_other_redirects(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_explains_missing_setup(monkeypatch: pytest.MonkeyPatch) -> None:
-    use(monkeypatch, Services())
-    monkeypatch.setattr(settings, "meta_app_id", "")
-    assert client.post(LOGIN_PATH, json=REDIRECT).status_code == 503
+    services = use(monkeypatch, Services())
+    assert client.delete("/api/meta-app").status_code == 204
+    assert client.get("/api/meta-app").json() is None
+    assert client.post(LOGIN_PATH, json=REDIRECT).status_code == 409
+    assert services.meta == []
+
+
+def test_saves_the_app_of_a_company(monkeypatch: pytest.MonkeyPatch) -> None:
+    services = use(monkeypatch, Services())
+    app_data = {"app_id": "67890", "config_id": "777"}
+    body = {**app_data, "app_secret": "new-secret"}
+    assert client.put("/api/meta-app", json=body).status_code == 204
+    assert services.meta[0][1]["grant_type"] == "client_credentials"
+    assert "new-secret" not in str(services.apps)
+    assert services.apps[0]["company_id"] == "company"
+    assert client.get("/api/meta-app").json() == app_data
+    query = parse_qs(urlparse(client.post(LOGIN_PATH, json=REDIRECT).json()["url"]).query)
+    assert query["client_id"] == ["67890"]
+    assert query["config_id"] == ["777"]
+    assert "scope" not in query
+
+
+def test_keeps_the_old_app_if_meta_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
+    services = use(monkeypatch, Services())
+    services.answers["oauth/access_token"] = refused(1, "Error validating new-secret")
+    body = {"app_id": "67890", "app_secret": "new-secret"}
+    response = client.put("/api/meta-app", json=body)
+    assert response.status_code == 422
+    assert "abgelehnt" in response.json()["detail"]
+    assert "new-secret" not in response.text
+    assert services.apps[0]["app_id"] == "12345"
 
 
 def test_publishes_text_on_facebook_once(monkeypatch: pytest.MonkeyPatch) -> None:

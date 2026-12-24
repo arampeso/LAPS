@@ -228,6 +228,30 @@ export function deleteConnection(id: string): Promise<void> {
   return request(`/api/connections/${id}`, 'DELETE')
 }
 
+export interface MetaApp {
+  app_id: string
+  /** Only for apps with "Facebook Login for Business". */
+  config_id: string
+}
+
+/** Returns null if the company has none. The secret is never returned. */
+export function fetchMetaApp(): Promise<MetaApp | null> {
+  return request('/api/meta-app')
+}
+
+export function saveMetaApp(app: MetaApp, secret: string): Promise<void> {
+  return request('/api/meta-app', 'PUT', { ...app, app_secret: secret })
+}
+
+export function deleteMetaApp(): Promise<void> {
+  return request('/api/meta-app', 'DELETE')
+}
+
+/** Meta sends users back to this address after the login. */
+export function metaRedirect(): string {
+  return `${window.location.origin}/connections/meta`
+}
+
 const META_STATE = 'laps-meta-state'
 
 /** Returns the address of the login at Meta. */
@@ -235,7 +259,7 @@ export async function startMetaLogin(agentId: string): Promise<string> {
   const { url, state } = await request<{ url: string; state: string }>(
     `/api/agents/${agentId}/connections/meta`,
     'POST',
-    { redirect_uri: `${window.location.origin}/connections/meta` },
+    { redirect_uri: metaRedirect() },
   )
   sessionStorage.setItem(META_STATE, state)
   return url

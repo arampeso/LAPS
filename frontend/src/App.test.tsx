@@ -279,6 +279,30 @@ test('publishes a draft with the text on the page', async () => {
   expect(sentBody('POST')).toEqual({ text: 'Hallo Welt' })
 })
 
+test('sets up the app at Meta before accounts can be connected', async () => {
+  let app: object | null = null
+  vi.mocked(fetch).mockImplementation(
+    respond(
+      (path, init) => {
+        if (path !== '/api/meta-app') return undefined
+        if (init?.method !== 'PUT') return Response.json(app)
+        app = { app_id: '12345', config_id: '' }
+        return new Response(null, { status: 204 })
+      },
+      [NOVA],
+    ),
+  )
+  renderApp('/team/nova/connections')
+  const form = within(await screen.findByRole('form', { name: 'Meta-App' }))
+  const connect = { name: 'Facebook und Instagram verbinden' }
+  expect(screen.queryByRole('button', connect)).toBeNull()
+  await userEvent.type(form.getByLabelText('App-ID'), '12345')
+  await userEvent.type(form.getByLabelText('App-Geheimcode'), 'secret')
+  await userEvent.click(form.getByRole('button', { name: 'Speichern' }))
+  expect(await screen.findByRole('button', connect)).toBeTruthy()
+  expect(sentBody('PUT')).toEqual({ app_id: '12345', config_id: '', app_secret: 'secret' })
+})
+
 test('only finishes a login at Meta that was started here', async () => {
   const finish = vi.fn()
   vi.mocked(fetch).mockImplementation(

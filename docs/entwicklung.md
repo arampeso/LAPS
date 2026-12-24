@@ -41,14 +41,14 @@ KI-Mitarbeiter legt jede Firma selbst unter **Team** an, neuer Code ist dafür n
 
 ### Einmalig: Schlüssel für die Verschlüsselung
 
-Der Server verschlüsselt die API-Keys der Firmen mit `SETTINGS_ENCRYPTION_KEY`. Einen neuen Wert erzeugt:
+Der Server verschlüsselt die API-Keys, die Geheimcodes der Meta-Apps und die Zugangstoken der Firmen mit `SETTINGS_ENCRYPTION_KEY`. Einen neuen Wert erzeugt:
 
 ```sh
 cd backend
 uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Auf dem eigenen Rechner steht er in `backend/.env` (`SETTINGS_ENCRYPTION_KEY=...`), online in Vercel unter **Settings > Environment Variables** als **Sensitive** und nur für **Production**. Überall, wo dieselbe Datenbank genutzt wird, muss derselbe Wert stehen. Geht er verloren, müssen die Firmen ihre API-Keys neu eintragen. Er gehört nie ins Repository.
+Auf dem eigenen Rechner steht er in `backend/.env` (`SETTINGS_ENCRYPTION_KEY=...`), online in Vercel unter **Settings > Environment Variables** als **Sensitive** und nur für **Production**. Überall, wo dieselbe Datenbank genutzt wird, muss derselbe Wert stehen. Geht er verloren, müssen die Firmen API-Keys und Meta-App neu eintragen und ihre Konten neu verbinden. Er gehört nie ins Repository.
 
 ### API-Keys einer Firma
 
@@ -86,13 +86,14 @@ Fragen, Verlauf und gefundene Textstellen gehen an den eingestellten Anbieter. L
 
 Jeder KI-Mitarbeiter hat unter **Connections** eigene Konten. Im Chat schreibt er auf Wunsch Beiträge und legt sie dort als Entwurf ab. Ein Mensch gibt sie frei. Für Facebook-Seiten lässt sich **Ohne Freigabe posten** einschalten, dann geht höchstens ein Beitrag pro Antwort direkt online. Instagram braucht immer ein Bild, das ein Mensch hinzufügt.
 
-Einmalig richtet der Betreiber dafür eine App bei Meta ein:
+Jede Firma richtet dafür einmalig ihre eigene App bei Meta ein und trägt sie auf der Webseite ein, unter **Connections** oder **Einstellungen**. In Vercel ist dafür nichts nötig:
 
 1. Auf <https://developers.facebook.com/apps> eine App für Unternehmen anlegen, mit Facebook Login, Pages API und Instagram API.
 2. Bei Facebook Login als gültige Weiterleitung `https://<Adresse der Webseite>/connections/meta` eintragen.
-3. App-ID und App-Geheimcode als `META_APP_ID` und `META_APP_SECRET` in `backend/.env` und in Vercel eintragen, den Geheimcode als **Sensitive**. Nutzt die App „Facebook Login for Business“, zusätzlich die ID der Konfiguration als `META_CONFIG_ID`.
+3. App-ID und App-Geheimcode auf der Webseite eintragen. LAPS prüft beides bei Meta und speichert den Geheimcode verschlüsselt in `meta_apps`. Nutzt die App „Facebook Login for Business“, zusätzlich die Konfigurations-ID eintragen.
+4. Die App bei Meta auf „Live“ schalten. Vorher sehen nur Personen mit einer Rolle in der App die Beiträge.
 
-Nötige Berechtigungen: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish`. Ohne Prüfung durch Meta funktionieren nur Konten von Personen, die in der App eine Rolle haben. Für Konten anderer Firmen verlangt Meta eine App-Prüfung und eine Unternehmensverifizierung.
+Nötige Berechtigungen: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish`. Ohne Prüfung durch Meta funktionieren nur Konten von Personen, die in der App eine Rolle haben. Für alle anderen verlangt Meta eine App-Prüfung und eine Unternehmensverifizierung.
 
 Die Zugangstoken liegen verschlüsselt in `connections`, Bilder im privaten Bucket `post-images`. Meta bekommt für ein Bild einen Link, der nach einer Stunde abläuft. Antwortet Meta beim Veröffentlichen nicht eindeutig, bleibt der Beitrag auf „Unklar“ und wird nicht erneut gesendet, damit nichts doppelt erscheint.
 
@@ -123,7 +124,7 @@ Jede Änderung kommt als neue Datei nach `supabase/migrations/` und wird unter d
 
 ## Online stellen
 
-Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen brauchen nur die KI-Mitarbeiter und ihre Connections.
+Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen brauchen nur die KI-Mitarbeiter und ihre Connections (`SETTINGS_ENCRYPTION_KEY`).
 
 Das Vercel-Projekt muss der Besitzer des Repositorys anlegen, solange es zu einem persönlichen GitHub-Konto gehört. Das Repository ist öffentlich. Würde es wieder privat, veröffentlicht Vercel im Hobby-Tarif nur Commits des Besitzers.
 

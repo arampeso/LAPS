@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, SecretStr
 from app.encryption import DecryptionError, decrypt, encrypt
 from app.routes.agents import find_agent
 from app.routes.auth import Token
+from app.routes.meta_app import read_app
 from app.social import meta
 from app.social.posts import CONNECTION_COLUMNS, Connection, read_connections, read_image_paths
 from app.storage import delete_images
@@ -52,15 +53,11 @@ def list_connections(agent_id: UUID, token: Token) -> list[Connection]:
 @router.post("/api/agents/{agent_id}/connections/meta")
 def start_login(agent_id: UUID, request: LoginRequest, token: Token) -> LoginResponse:
     find_agent(token, agent_id)
-    if not meta.is_configured():
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            "Facebook und Instagram sind auf dem Server noch nicht eingerichtet.",
-        )
+    app = read_app(token)
     # Encrypted, so nobody can change which agent the login is for.
     content = json.dumps({"agent_id": str(agent_id), "redirect_uri": request.redirect_uri})
     state = encrypt(SecretStr(content))
-    return LoginResponse(url=meta.login_url(request.redirect_uri, state), state=state)
+    return LoginResponse(url=meta.login_url(app, request.redirect_uri, state), state=state)
 
 
 @router.post("/api/connections/meta")
@@ -76,8 +73,9 @@ def finish_login(result: LoginResult, token: Token) -> ConnectedAgent:
         ) from None
     find_agent(token, agent_id)
     company_id = get_profile(token, "company_id")["company_id"]
+    app = read_app(token)
     try:
-        accounts = meta.read_accounts(result.code, redirect_uri)
+        accounts = meta.read_accounts(app, result.code, redirect_uri)
     except meta.MetaError as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
     if not accounts:

@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     supabase_url: str = "https://tccrqppmonwwhpsqnwcd.supabase.co"
     supabase_publishable_key: str = "sb_publishable_DKuNunpsmE22F6g_UoxHnA_4bN86iOX"
 
-    # Encrypts the API keys and the access tokens of connected accounts.
+    # Encrypts the API keys, the secrets of Meta apps and the access tokens of connected accounts.
     settings_encryption_key: SecretStr = SecretStr("")
 
     # Makes the files searchable by meaning. One central key, independent of the chat provider
@@ -19,12 +19,6 @@ class Settings(BaseSettings):
     embedding_api_key: SecretStr = SecretStr("")
     embedding_base_url: str = "https://api.mistral.ai/v1"
     embedding_model: str = "mistral-embed"
-
-    # The app of the operator at Meta, for Facebook and Instagram. The configuration is only
-    # needed for apps with "Facebook Login for Business".
-    meta_app_id: str = ""
-    meta_app_secret: SecretStr = SecretStr("")
-    meta_config_id: str = ""
 
     # Used for companies without an own API key. Any provider with an OpenAI-compatible API,
     # for example Ollama. SecretStr keeps the key out of logs.

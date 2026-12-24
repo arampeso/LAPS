@@ -4,25 +4,29 @@ import {
   type Connection,
   deleteConnection,
   fetchConnections,
+  fetchMetaApp,
   fetchPosts,
   type Post,
   setAutoPublish,
   startMetaLogin,
 } from '../api.ts'
+import { MetaAppForm } from './MetaAppForm.tsx'
 import { PostCard } from './PostCard.tsx'
 
 const PLATFORMS = { facebook: 'Facebook', instagram: 'Instagram' }
 
 export function Connections({ agent }: { agent: Agent }) {
   const [connections, setConnections] = useState<Connection[]>()
+  const [hasApp, setHasApp] = useState(false)
   const [posts, setPosts] = useState<Post[]>([])
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
 
   const load = useCallback(
     () =>
-      Promise.all([fetchConnections(agent.id), fetchPosts(agent.id)]).then(
-        ([loaded, loadedPosts]) => {
+      Promise.all([fetchConnections(agent.id), fetchPosts(agent.id), fetchMetaApp()]).then(
+        ([loaded, loadedPosts, app]) => {
+          setHasApp(app !== null)
           setConnections(loaded)
           setPosts(loadedPosts)
         },
@@ -117,14 +121,17 @@ export function Connections({ agent }: { agent: Agent }) {
           </ul>
         )}
         {error && <p role="alert">{error}</p>}
-        <button
-          className="button"
-          disabled={pending}
-          onClick={() => run(async () => window.location.assign(await startMetaLogin(agent.id)))}
-        >
-          Facebook und Instagram verbinden
-        </button>
+        {hasApp && (
+          <button
+            className="button"
+            disabled={pending}
+            onClick={() => run(async () => window.location.assign(await startMetaLogin(agent.id)))}
+          >
+            Facebook und Instagram verbinden
+          </button>
+        )}
       </section>
+      {!hasApp && <MetaAppForm onSaved={load} />}
       {connections.length > 0 && (
         <section className="connections">
           <h2>Beiträge</h2>
