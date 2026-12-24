@@ -85,3 +85,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Der Abschnitt „Online stellen“ verlangt keinen Merge durch den Repository-Besitzer mehr.
 
 **Warum so:** Das Repository ist jetzt öffentlich. Die Prüfung des Commit-Autors im Hobby-Tarif von Vercel gilt nur für private Repositorys.
+
+## 2026-12-24: docs(projekt): Aktuellen Tech-Stack in CLAUDE.md ergänzen
+
+**Was:** `CLAUDE.md` hat einen Abschnitt „Tech-Stack“ mit Frontend, Backend, Supabase, Vercel und den Prüfwerkzeugen. Noch nicht festgelegte Teile sind als offen genannt.
+
+**Warum so:** Der Projektinhaber möchte den jetzigen Tech-Stack in `CLAUDE.md` haben. Aufgenommen ist nur, was im Code tatsächlich verwendet wird. Beim Frontend stehen nur Hauptversionen, damit der Abschnitt nicht bei jedem Update veraltet. Befehle bleiben in `docs/entwicklung.md`, damit sie nicht doppelt gepflegt werden.

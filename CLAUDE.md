@@ -9,6 +9,18 @@ Eine Web-App: ein KI-Dashboard für Firmen, das verkauft werden soll.
 - Jeder hat ein eigenes Chatfenster.
 - Für jeden ist einstellbar, ob er lokal oder über API läuft.
 
+## Tech-Stack
+
+- **Frontend (`frontend/`):** React 19, TypeScript 7, Vite 8, React Router 8. Eigenes CSS ohne UI-Bibliothek, Schrift Figtree.
+- **Backend (`backend/`):** Python 3.12, FastAPI, Pydantic, httpx. Pakete mit uv.
+- **Anmeldung und Datenbank (`supabase/`):** Supabase Auth und PostgreSQL, Projekt LAPS2. Row Level Security trennt die Firmen.
+- **Hosting (`vercel.json`):** Vercel, Frontend und Backend unter einer Adresse, `/api` geht an das Backend. `main` wird automatisch veröffentlicht.
+- **Prüfen:** Frontend mit oxlint und Vitest, Backend mit Ruff, mypy (strict) und pytest.
+
+Noch nicht festgelegt: KI-Modelle (lokal und über API), Agentenlogik und Suche im Wissen.
+
+Start, Prüfbefehle und Zugänge stehen in `docs/entwicklung.md`.
+
 ## Dokumentation bei jedem Commit
 
 Vor jedem Commit einen Eintrag in `docs/commits.md` ergänzen und im selben Commit mit einchecken:
