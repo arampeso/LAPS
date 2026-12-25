@@ -211,6 +211,49 @@ def _system_prompt(token: str, agent: Agent, question: str) -> str:
     return "\n".join([prompt, "Vorhandene Dateien:", *names, "\nGefundene Textstellen:", found])
 
 
+def write_post(model: BaseChatModel, token: str, agent: Agent, title: str, notes: str) -> str:
+    """Lets the agent write the text of a post, which a person checks before it goes online."""
+    task = (
+        "Schreibe den Text für einen Instagram-Beitrag, höchstens 1500 Zeichen. Antworte nur mit "
+        f"dem fertigen Text, ohne Einleitung oder Erklärung.\n\nThema: {title}"
+    )
+    if notes:
+        task += f"\nDas soll drinstehen: {notes}"
+    graph: Any = create_agent(
+        model,
+        tools=create_tools(token, agent, []),
+        system_prompt=_system_prompt(token, agent, f"{title}\n{notes}"),
+    )
+    try:
+        result = graph.invoke(
+            {"messages": [{"role": "user", "content": task}]}, {"recursion_limit": MAX_STEPS}
+        )
+    except Exception as error:
+        raise _explain(error) from None
+    text = str(result["messages"][-1].text).strip()
+    if not text:
+        raise AgentError("Das KI-Modell hat keinen Text geschrieben. Versuche es noch einmal.")
+    return text
+
+
+def _explain(error: Exception) -> AgentError:
+    # Every provider has its own errors. They can contain parts of the key or the
+    # conversation, so only their kind is logged.
+    code = getattr(error, "status_code", None)
+    logger.warning("Agent failed: %s %s", type(error).__name__, code)
+    if code in (401, 403):
+        message = "Der Anbieter lehnt den API-Key ab. Bitte prüfe ihn in den Einstellungen."
+    elif code == 404:
+        message = "Das gewählte Modell gibt es nicht. Bitte wähle ein anderes."
+    elif code == 429:
+        message = "Das Limit oder Guthaben beim KI-Anbieter ist aufgebraucht."
+    elif code == 400:
+        message = "Das gewählte Modell eignet sich nicht. Bitte wähle ein anderes."
+    else:
+        message = "Das KI-Modell antwortet gerade nicht. Bitte versuche es noch einmal."
+    return AgentError(message)
+
+
 def stream_answer(
     model: BaseChatModel, token: str, agent: Agent, messages: list[ChatMessage]
 ) -> Iterator[str]:
@@ -240,18 +283,4 @@ def stream_answer(
             last_id = chunk.id
             yield text
     except Exception as error:
-        # Every provider has its own errors. They can contain parts of the key or the
-        # conversation, so only their kind is logged.
-        code = getattr(error, "status_code", None)
-        logger.warning("Agent failed: %s %s", type(error).__name__, code)
-        if code in (401, 403):
-            message = "Der Anbieter lehnt den API-Key ab. Bitte prüfe ihn in den Einstellungen."
-        elif code == 404:
-            message = "Das gewählte Modell gibt es nicht. Bitte wähle ein anderes."
-        elif code == 429:
-            message = "Das Limit oder Guthaben beim KI-Anbieter ist aufgebraucht."
-        elif code == 400:
-            message = "Das gewählte Modell eignet sich nicht. Bitte wähle ein anderes."
-        else:
-            message = "Das KI-Modell antwortet gerade nicht. Bitte versuche es noch einmal."
-        raise AgentError(message) from None
+        raise _explain(error) from None

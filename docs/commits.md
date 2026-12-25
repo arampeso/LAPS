@@ -187,3 +187,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Die `CLAUDE.md` hat einen neuen Abschnitt „Zusammenarbeit“: Sprache, Nachfragen vor Push und Datenbankänderungen, Prüfungen vor dem Commit, keine Geheimnisse im Repository und Einrichtung auf der Webseite.
 
 **Warum so:** Diese Regeln galten schon, standen aber nirgends. Jetzt gelten sie auch in neuen Sitzungen und für andere, die mit Claude am Projekt arbeiten. Der Rest der Datei stimmt noch und blieb unverändert.
+
+## 2026-12-25: feat(kalender): Kalender und geplante Beiträge auf „Unternehmen“
+
+**Was:** „Team“ heißt jetzt „Unternehmen“ und zeigt unter den Kacheln einen Monatskalender mit eigenen Terminen und Einträgen für KI-Mitarbeiter, jeder in seiner Farbe. Für einen KI-Mitarbeiter mit Instagram-Konto lässt sich dort ein Beitrag planen: Er schreibt den Entwurf, ein Mensch fügt ein Bild hinzu und gibt frei, dann geht der Beitrag zur gewählten Zeit von selbst online. Die Firmendaten stehen jetzt in den Einstellungen. Neu sind die Tabelle `events`, die Spalten `title` und `scheduled_at` in `posts`, die Aufgabe `publish-due-posts` und die Umgebungsvariable `SUPABASE_SECRET_KEY`.
+
+**Warum so:** Der Projektinhaber möchte Termine der Firma und Aufgaben der KI-Mitarbeiter an einer Stelle sehen und Beiträge nur nach Freigabe automatisch veröffentlichen. Die Anzeige übernimmt FullCalendar, weil es kostenlos, gepflegt und für verkaufte Produkte erlaubt ist. Den Takt gibt Supabase vor, da Vercel im Hobby-Tarif nur einmal am Tag etwas starten kann. Der Aufruf braucht kein Geheimnis, denn er veröffentlicht nur, was ohnehin freigegeben und fällig ist, und jeden Beitrag nur einmal. Verpasste oder abgelehnte Beiträge werden wieder zum Entwurf, damit nichts verspätet oder doppelt erscheint. Getestet wurde mit nachgebautem Instagram. Offen: Test mit echtem Konto, Wiederholungen und Einträge per Chat.

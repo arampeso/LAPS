@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
 
@@ -10,6 +11,7 @@ from pydantic import SecretStr
 from app.config import settings
 from app.encryption import decrypt, encrypt
 from app.main import app
+from app.supabase import auth_headers
 
 client = TestClient(app, headers={"Authorization": "Bearer token-of-mia"})
 AGENT_ID = "525539cd-4b6b-4d5d-a606-20d2f9da09be"
@@ -33,7 +35,9 @@ class Services:
     def __init__(self, image: str | None = "company/a.jpg") -> None:
         self.post: dict[str, Any] = {
             "id": POST_ID,
-            "connection_id": AGENT_ID,
+            "agent_id": AGENT_ID,
+            "title": "",
+            "scheduled_at": None,
             "company_id": "company",
             "text": "Alt",
             "status": "draft",
@@ -46,6 +50,7 @@ class Services:
         self.answers: dict[str, httpx.Response | Exception] = {}
         self.saved: list[dict[str, str]] = []
         self.token = encrypt(SecretStr("account-token"))
+        self.created: dict[str, Any] = {}
         self.images: list[tuple[str, str, Any]] = []
 
     def request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
@@ -78,6 +83,7 @@ class Services:
             if method in ("POST", "PATCH"):
                 self.saved = kwargs["json"]
             result = [{"id": AGENT_ID, "account_name": "muster", "encrypted_token": self.token}]
+            result[0]["company_id"] = "company"
         elif path.endswith("/posts"):
             result = self.posts(method, kwargs)
         return httpx.Response(200, json=result, request=httpx.Request(method, url))
@@ -88,6 +94,10 @@ class Services:
             return []
         if params.get("image_path") == "not.is.null" and not self.post["image_path"]:
             return []
+        if (limit := params.get("scheduled_at", "")) and not self.is_scheduled(limit):
+            return []
+        if method == "POST":
+            self.created = kwargs["json"]
         if method == "PATCH":
             self.post |= kwargs["json"]
         connection = {
@@ -96,6 +106,12 @@ class Services:
             "encrypted_token": encrypt(SecretStr("account-token")),
         }
         return [{**self.post, "connections": connection}]
+
+    def is_scheduled(self, limit: str) -> bool:
+        operator, _, moment = limit.partition(".")
+        planned = datetime.fromisoformat(self.post["scheduled_at"])
+        # Tests approve posts for tomorrow, so "due" means any time that is not missed.
+        return operator == "lte" or planned < datetime.fromisoformat(moment)
 
 
 def use(monkeypatch: pytest.MonkeyPatch, services: Services) -> Services:
@@ -215,6 +231,103 @@ def test_never_repeats_an_unclear_post(
     assert services.post["status"] == "publishing"
     assert publish().status_code == 409
     assert len(services.meta) == 3
+
+
+def approve(days: int = 1) -> Any:
+    moment = datetime.now(UTC) + timedelta(days=days)
+    body = {"text": "Neu", "scheduled_at": moment.isoformat()}
+    return client.post(f"/api/posts/{POST_ID}/approval", json=body)
+
+
+@pytest.fixture
+def scheduler(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "supabase_secret_key", SecretStr("sb_secret_x"))
+
+
+@pytest.mark.usefixtures("scheduler")
+def test_publishes_an_approved_post_once_it_is_due(monkeypatch: pytest.MonkeyPatch) -> None:
+    services = use(monkeypatch, Services())
+    services.answers = {"9_1": FINISHED}
+    due = TestClient(app)
+    # A draft never goes online by itself.
+    assert due.post("/api/posts/publish-due").status_code == 204
+    assert services.meta == []
+    assert approve().json()["status"] == "approved"
+    # An approved text can no longer change.
+    assert client.put(f"/api/posts/{POST_ID}", json={"text": "Anders"}).status_code == 404
+    assert due.post("/api/posts/publish-due").status_code == 204
+    assert services.meta[0][1]["caption"] == "Neu"
+    assert services.post["status"] == "published"
+    count = len(services.meta)
+    assert due.post("/api/posts/publish-due").status_code == 204
+    assert len(services.meta) == count
+
+
+@pytest.mark.usefixtures("scheduler")
+def test_a_refused_due_post_waits_for_a_person(monkeypatch: pytest.MonkeyPatch) -> None:
+    services = use(monkeypatch, Services())
+    approve()
+    services.answers = {"9/media": refused(190, "x")}
+    client.post("/api/posts/publish-due")
+    assert services.post["status"] == "draft"
+    assert "abgelaufen" in services.post["error"]
+
+
+@pytest.mark.usefixtures("scheduler")
+def test_a_missed_post_does_not_go_online_late(monkeypatch: pytest.MonkeyPatch) -> None:
+    services = use(monkeypatch, Services())
+    approve()
+    services.post["scheduled_at"] = (datetime.now(UTC) - timedelta(hours=2)).isoformat()
+    client.post("/api/posts/publish-due")
+    assert (services.post["status"], services.meta) == ("draft", [])
+    assert "verpasst" in services.post["error"]
+
+
+@pytest.mark.usefixtures("scheduler")
+def test_only_approves_complete_posts_in_the_future(monkeypatch: pytest.MonkeyPatch) -> None:
+    services = use(monkeypatch, Services())
+    assert approve(days=-1).status_code == 422
+    services.post["image_path"] = None
+    assert approve().status_code == 422
+    assert services.post["status"] == "draft"
+
+
+@pytest.mark.usefixtures("scheduler")
+def test_withdraws_an_approval(monkeypatch: pytest.MonkeyPatch) -> None:
+    services = use(monkeypatch, Services())
+    approve()
+    assert client.delete(f"/api/posts/{POST_ID}/approval").status_code == 204
+    assert services.post["status"] == "draft"
+    assert client.delete(f"/api/posts/{POST_ID}/approval").status_code == 409
+
+
+def test_does_not_approve_without_the_scheduler(monkeypatch: pytest.MonkeyPatch) -> None:
+    services = use(monkeypatch, Services())
+    monkeypatch.setattr(settings, "supabase_secret_key", SecretStr(""))
+    assert approve().status_code == 503
+    assert client.post("/api/posts/publish-due").status_code == 503
+    assert services.post["status"] == "draft"
+
+
+def test_the_secret_key_replaces_the_login(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "supabase_secret_key", SecretStr("sb_secret_x"))
+    assert auth_headers("sb_secret_x") == {"apikey": "sb_secret_x"}
+    assert auth_headers("token-of-mia")["Authorization"] == "Bearer token-of-mia"
+
+
+def test_an_agent_writes_a_planned_post(monkeypatch: pytest.MonkeyPatch) -> None:
+    services = use(monkeypatch, Services())
+    monkeypatch.setattr("app.routes.posts.create_model", lambda *_: None)
+    monkeypatch.setattr("app.routes.posts.write_post", lambda *args: f"Text: {args[3]}")
+    moment = datetime.now(UTC) + timedelta(days=1)
+    plan = {"connection_id": AGENT_ID, "title": "Winter", "scheduled_at": moment.isoformat()}
+    path = f"/api/agents/{AGENT_ID}/posts"
+    assert client.post(path, json=plan).status_code == 204
+    assert services.created["text"] == "Text: Winter"
+    assert datetime.fromisoformat(services.created["scheduled_at"]) == moment
+    # It stays a draft until a person approves it.
+    assert "status" not in services.created
+    assert client.post(path, json={**plan, "connection_id": POST_ID}).status_code == 404
 
 
 def test_replaces_an_image(monkeypatch: pytest.MonkeyPatch) -> None:

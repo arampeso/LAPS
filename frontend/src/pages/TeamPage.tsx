@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import type { Agent } from '../api.ts'
 import { Avatar } from '../components/Avatar.tsx'
+import { Calendar } from '../components/Calendar.tsx'
 import { DeleteAgent } from '../components/DeleteAgent.tsx'
 import { Icon } from '../components/Icon.tsx'
 
@@ -14,7 +15,7 @@ export function TeamPage({ agents, companyName, onDeleted }: Props) {
   return (
     <>
       <header>
-        <h1>Team</h1>
+        <h1>Unternehmen</h1>
         <p className="subtitle">
           {agents.length ? `Die KI-Mitarbeiter von ${companyName}` : 'Noch keine KI-Mitarbeiter'}
         </p>
@@ -38,6 +39,7 @@ export function TeamPage({ agents, companyName, onDeleted }: Props) {
           </Link>
         </li>
       </ul>
+      <Calendar agents={agents} />
     </>
   )
 }

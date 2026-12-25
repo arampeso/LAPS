@@ -21,7 +21,7 @@ const FIELDS: Field[] = [
   { name: 'phone', label: 'Telefon', maxLength: 200, type: 'tel' },
 ]
 
-export function CompanyPage({ onSaved }: { onSaved: () => void }) {
+export function CompanyForm({ onSaved }: { onSaved: () => void }) {
   const [company, setCompany] = useState<Company>()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -51,8 +51,8 @@ export function CompanyPage({ onSaved }: { onSaved: () => void }) {
   }
 
   return (
-    <>
-      <h1>Unternehmen</h1>
+    <section className="company-form-section">
+      <h2>Firma</h2>
       {!company && error && (
         <div>
           <p role="alert">{error}</p>
@@ -86,6 +86,6 @@ export function CompanyPage({ onSaved }: { onSaved: () => void }) {
           <p role="status">{saved && 'Gespeichert.'}</p>
         </form>
       )}
-    </>
+    </section>
   )
 }

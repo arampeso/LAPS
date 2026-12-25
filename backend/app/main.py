@@ -7,6 +7,7 @@ from app.routes import (
     company,
     connections,
     documents,
+    events,
     keys,
     posts,
 )
@@ -14,5 +15,5 @@ from app.routes import (
 # The interactive API docs stay off, because the app is reachable from the internet.
 app = FastAPI(title="LAPS", docs_url=None, redoc_url=None, openapi_url=None)
 
-for module in (auth, company, agents, keys, documents, chat, connections, posts):
+for module in (auth, company, agents, keys, documents, chat, connections, posts, events):
     app.include_router(module.router)

@@ -37,7 +37,7 @@ Die Seite läuft dann unter <http://localhost:5173> und nutzt die Daten aus LAPS
 
 ## KI-Mitarbeiter einrichten
 
-KI-Mitarbeiter legt jede Firma selbst unter **Team** an, neuer Code ist dafür nicht nötig. Jeder hat Name, Aufgabe, Anweisungen, Modell, Chat und eigenes Wissen, gespeichert in der Tabelle `agents`. Nova ist der erste Eintrag. Alle nutzen denselben Agenten in `backend/app/ai/agent.py`, gebaut mit LangChain, das intern LangGraph nutzt. Die Grundregeln stehen dort fest, die Anweisungen einer Firma kommen dazu.
+KI-Mitarbeiter legt jede Firma selbst unter **Unternehmen** an, neuer Code ist dafür nicht nötig. Jeder hat Name, Aufgabe, Anweisungen, Modell, Chat und eigenes Wissen, gespeichert in der Tabelle `agents`. Nova ist der erste Eintrag. Alle nutzen denselben Agenten in `backend/app/ai/agent.py`, gebaut mit LangChain, das intern LangGraph nutzt. Die Grundregeln stehen dort fest, die Anweisungen einer Firma kommen dazu.
 
 ### Einmalig: Schlüssel für die Verschlüsselung
 
@@ -97,6 +97,16 @@ Für eigene Konten ist keine App-Prüfung nötig. Eine Anmeldung per Knopf für 
 
 Die Zugangsschlüssel liegen verschlüsselt in `connections`, Bilder im privaten Bucket `post-images`. Läuft ein Schlüssel ab, meldet LAPS das beim Veröffentlichen, und ein neuer wird genauso eingefügt. Instagram bekommt für ein Bild einen Link, der nach einer Stunde abläuft. Antwortet Instagram beim Veröffentlichen nicht eindeutig, bleibt der Beitrag auf „Unklar“ und wird nicht erneut gesendet, damit nichts doppelt erscheint.
 
+### Kalender und geplante Beiträge
+
+Unter den Kacheln auf **Unternehmen** steht der Kalender, gezeichnet mit [FullCalendar](https://fullcalendar.io/) (kostenlose Pakete, MIT-Lizenz). Eigene Termine und Vormerkungen für KI-Mitarbeiter liegen in `events`, geplante Beiträge in `posts` mit `scheduled_at`.
+
+Einen geplanten Beitrag schreibt der KI-Mitarbeiter als Entwurf. Ein Mensch fügt ein Bild hinzu und gibt ihn frei, erst dann geht er zur gewählten Zeit online. Lehnt Instagram ab oder ist der Zeitpunkt mehr als eine Stunde vorbei, wird er wieder zum Entwurf und zeigt den Grund an.
+
+Den Takt gibt Supabase vor, weil Vercel im Hobby-Tarif nur einmal am Tag etwas starten kann: Die Aufgabe `publish-due-posts` (`pg_cron`) ruft jede Minute `/api/posts/publish-due` auf, wenn ein freigegebener Beitrag fällig ist. Die Adresse der Webseite steht in der Migration `publish_due_posts` und muss bei einem Umzug angepasst werden. Kostenlose Supabase-Projekte pausieren nach einer Woche ohne Nutzung, dann geht auch nichts online.
+
+Dabei ist niemand angemeldet. Der Server braucht deshalb einmalig `SUPABASE_SECRET_KEY`: in Supabase unter **Settings > API Keys** den geheimen Schlüssel (`sb_secret_…`) kopieren und in Vercel wie `SETTINGS_ENCRYPTION_KEY` eintragen, danach neu veröffentlichen. Er umgeht die Zugriffsregeln der Datenbank und gehört nie ins Repository. Fehlt er, lassen sich Beiträge planen, aber nicht freigeben.
+
 Aus früheren Versionen stammen die Tabelle `meta_apps` und die Spalte `auto_publish` in `connections`. Der Code nutzt sie nicht mehr.
 
 ## Prüfen
@@ -126,7 +136,7 @@ Jede Änderung kommt als neue Datei nach `supabase/migrations/` und wird unter d
 
 ## Online stellen
 
-Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen brauchen nur die KI-Mitarbeiter und ihre Connections (`SETTINGS_ENCRYPTION_KEY`).
+Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen brauchen nur die KI-Mitarbeiter und ihre Connections (`SETTINGS_ENCRYPTION_KEY`) und geplante Beiträge (`SUPABASE_SECRET_KEY`).
 
 Das Vercel-Projekt muss der Besitzer des Repositorys anlegen, solange es zu einem persönlichen GitHub-Konto gehört. Das Repository ist öffentlich. Würde es wieder privat, veröffentlicht Vercel im Hobby-Tarif nur Commits des Besitzers.
 

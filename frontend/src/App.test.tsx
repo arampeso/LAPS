@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -124,10 +124,14 @@ test('edits the company details', async () => {
     ),
   )
   renderApp()
-  await userEvent.click(await screen.findByRole('link', { name: 'Unternehmen' }))
+  await userEvent.click(await screen.findByRole('link', { name: 'Einstellungen' }))
   expect((await screen.findByLabelText<HTMLInputElement>('Branche')).value).toBe('Handel')
+  const save = () =>
+    within(screen.getByLabelText('Branche').closest('form')!).getByRole('button', {
+      name: 'Speichern',
+    })
   await userEvent.type(screen.getByLabelText('Adresse'), 'Musterweg 1')
-  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  await userEvent.click(save())
   expect(await screen.findByText('Gespeichert.')).toBeTruthy()
   expect(sentBody('PUT')).toEqual({ ...company, address: 'Musterweg 1' })
 
@@ -138,7 +142,7 @@ test('edits the company details', async () => {
       if (path === '/api/company') return Response.json({ ...company, name: 'Neue Firma' })
     }),
   )
-  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  await userEvent.click(save())
   expect(await within(screen.getByRole('banner')).findByText('Neue Firma')).toBeTruthy()
 })
 
@@ -189,7 +193,7 @@ test('stores an API key and creates an agent with it', async () => {
   expect(key.value).toBe('')
   expect(sentBody('PUT')).toEqual({ api_key: 'secret' })
 
-  await userEvent.click(screen.getByRole('link', { name: 'Team' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Unternehmen' }))
   await userEvent.click(screen.getByRole('link', { name: 'KI-Mitarbeiter anlegen' }))
   await userEvent.type(screen.getByLabelText('Name'), 'Max')
   await userEvent.type(screen.getByLabelText('Aufgabe'), 'Vertrieb')
@@ -243,7 +247,10 @@ test('publishes a draft with the text on the page', async () => {
   vi.stubGlobal('confirm', question)
   const post = {
     id: 'post',
-    connection_id: 'page',
+    agent_id: 'nova',
+    account_name: 'muster',
+    title: '',
+    scheduled_at: null,
     text: 'Hallo',
     status: 'draft',
     error: null,
@@ -307,6 +314,107 @@ test('connects Instagram with a token', async () => {
   expect(within(accounts).getByText('muster')).toBeTruthy()
   expect(token.value).toBe('')
   expect(sentBody('POST')).toEqual({ access_token: 'secret' })
+})
+
+function tomorrowAt(hour: number) {
+  const moment = new Date()
+  moment.setDate(moment.getDate() + 1)
+  moment.setHours(hour, 0, 0, 0)
+  return moment
+}
+
+test('adds, changes and deletes an own entry in the calendar', async () => {
+  vi.stubGlobal('confirm', () => true)
+  let events: object[] = []
+  vi.mocked(fetch).mockImplementation(
+    respond((path, init) => {
+      if (!path.startsWith('/api/events')) return undefined
+      if (init?.method === 'DELETE') {
+        events = []
+        return new Response(null, { status: 204 })
+      }
+      if (!init?.body) return Response.json(events)
+      events = [{ id: 'event', ...JSON.parse(String(init.body)) }]
+      return Response.json(events[0])
+    }),
+  )
+  renderApp()
+  await userEvent.click(await screen.findByRole('button', { name: 'Neuer Eintrag' }))
+  await userEvent.type(screen.getByLabelText('Was'), 'Lieferung')
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  const start = new Date()
+  start.setHours(9, 0, 0, 0)
+  const entry = await screen.findByRole('button', { name: 'Lieferung öffnen' })
+  expect(sentBody('POST')).toEqual({
+    title: 'Lieferung',
+    notes: '',
+    starts_at: start.toISOString(),
+    agent_id: null,
+  })
+
+  await userEvent.click(entry)
+  await userEvent.type(screen.getByLabelText('Was'), ' Kabel')
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Lieferung Kabel öffnen' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Löschen' }))
+  expect(await screen.findByText('Noch keine Einträge.')).toBeTruthy()
+})
+
+test('plans a post and approves it', async () => {
+  vi.stubGlobal('confirm', () => true)
+  const start = tomorrowAt(15)
+  const posts: Record<string, unknown>[] = []
+  vi.mocked(fetch).mockImplementation(
+    respond(
+      (path, init) => {
+        if (path === '/api/agents/nova/connections') {
+          return Response.json([{ id: 'page', account_name: 'muster' }])
+        }
+        if (path === '/api/agents/nova/posts') {
+          const plan = JSON.parse(String(init?.body))
+          posts.push({
+            ...plan,
+            id: 'post',
+            agent_id: 'nova',
+            account_name: 'muster',
+            text: 'Es schneit',
+            status: 'draft',
+            error: null,
+            link: null,
+            image_url: '/bild.jpg',
+          })
+          return new Response(null, { status: 204 })
+        }
+        if (path === '/api/posts/post/approval') {
+          posts[0].status = init?.method === 'DELETE' ? 'draft' : 'approved'
+          return Response.json(posts[0])
+        }
+        if (path.startsWith('/api/posts?')) return Response.json(posts)
+      },
+      [NOVA],
+    ),
+  )
+  renderApp()
+  await userEvent.click(await screen.findByRole('button', { name: 'Neuer Eintrag' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Für KI-Mitarbeiter' }))
+  await userEvent.type(await screen.findByLabelText('Thema'), 'Winter')
+  const field = `${start.toLocaleDateString('sv-SE')}T15:00`
+  fireEvent.change(screen.getByLabelText('Wann'), { target: { value: field } })
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  // The dialog moves on to the day of the post.
+  const review = await screen.findByRole('button', { name: 'Winter prüfen' })
+  expect(sentBody('POST')).toEqual({
+    connection_id: 'page',
+    title: 'Winter',
+    notes: '',
+    scheduled_at: start.toISOString(),
+  })
+  await userEvent.click(review)
+  await userEvent.click(screen.getByRole('button', { name: 'Freigeben' }))
+  expect(await screen.findByText(/von selbst online/)).toBeTruthy()
+  expect(posts[0].status).toBe('approved')
+  await userEvent.click(screen.getByRole('button', { name: 'Freigabe zurückziehen' }))
+  expect(await screen.findByRole('button', { name: 'Freigeben' })).toBeTruthy()
 })
 
 test('uploads files and explains which one failed', async () => {

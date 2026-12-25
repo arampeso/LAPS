@@ -1,29 +1,41 @@
 import { type ChangeEvent, useState } from 'react'
 import {
+  approvePost,
   deletePost,
   type Post,
   publishPost,
   updatePost,
   uploadPostImage,
+  withdrawApproval,
 } from '../api.ts'
+import { formatMoment, fromField, toField } from '../dates.ts'
 import { prepareImage } from '../image.ts'
 
 // The same limit as in the backend.
 const MAX_LENGTH = 2200
-const STATES = { draft: 'Entwurf', publishing: 'Unklar', published: 'Veröffentlicht' }
+const STATES = {
+  draft: 'Entwurf',
+  approved: 'Freigegeben',
+  publishing: 'Unklar',
+  published: 'Veröffentlicht',
+}
 
 interface Props {
   post: Post
-  accountName: string
   onChanged: () => Promise<void>
 }
 
-export function PostCard({ post, accountName, onChanged }: Props) {
+export function PostCard({ post, onChanged }: Props) {
   const [text, setText] = useState(post.text)
+  const [moment, setMoment] = useState(post.scheduled_at ? toField(post.scheduled_at) : '')
   const [error, setError] = useState(post.error ?? '')
   const [pending, setPending] = useState('')
   const isDraft = post.status === 'draft'
+  const isPlanned = post.scheduled_at !== null
   const needsImage = !post.image_url
+  const isIncomplete = !text.trim() || (isPlanned && !moment)
+  const isUnchanged =
+    text === post.text && (!isPlanned || moment === toField(post.scheduled_at!))
 
   async function run(label: string, action: () => Promise<unknown>) {
     setError('')
@@ -48,12 +60,19 @@ export function PostCard({ post, accountName, onChanged }: Props) {
   }
 
   function handlePublish() {
-    if (!window.confirm(`Jetzt öffentlich auf Instagram („${accountName}“) posten?`)) return
+    if (!window.confirm(`Jetzt öffentlich auf Instagram („${post.account_name}“) posten?`)) return
     void run('Wird veröffentlicht …', () => publishPost(post.id, text))
   }
 
+  function handleApprove() {
+    const start = fromField(moment)
+    const question = `Freigeben? Der Beitrag geht am ${formatMoment(start)} von selbst auf Instagram („${post.account_name}“) online.`
+    if (!window.confirm(question)) return
+    void run('Wird freigegeben …', () => approvePost(post.id, text, start))
+  }
+
   function handleDelete() {
-    const question = isDraft
+    const question = isDraft || post.status === 'approved'
       ? 'Entwurf löschen?'
       : `Beitrag aus LAPS entfernen? Auf Instagram bleibt er bestehen.`
     if (window.confirm(question)) void run('Wird gelöscht …', () => deletePost(post.id))
@@ -62,8 +81,10 @@ export function PostCard({ post, accountName, onChanged }: Props) {
   return (
     <li className="post">
       <p className="post-head">
-        <strong>{accountName}</strong> auf Instagram
-        <span className={`state ${post.status}`}>{STATES[post.status]}</span>
+        <strong>{post.account_name}</strong> auf Instagram
+        <span className={`state ${post.status}`}>
+          {isDraft && isPlanned ? 'Wartet auf Freigabe' : STATES[post.status]}
+        </span>
       </p>
       {post.image_url && <img src={post.image_url} alt="Bild des Beitrags" />}
       {isDraft ? (
@@ -78,6 +99,20 @@ export function PostCard({ post, accountName, onChanged }: Props) {
       ) : (
         <p className="post-text">{post.text}</p>
       )}
+      {isDraft && isPlanned && (
+        <label>
+          Geht online am
+          <input
+            type="datetime-local"
+            value={moment}
+            disabled={pending !== ''}
+            onChange={(event) => setMoment(event.target.value)}
+          />
+        </label>
+      )}
+      {post.status === 'approved' && (
+        <p>Geht am {formatMoment(post.scheduled_at!)} von selbst online.</p>
+      )}
       {post.status === 'publishing' && !pending && (
         <p>
           Es ist unklar, ob dieser Beitrag online ist. Sieh auf Instagram nach, bevor du ihn neu
@@ -90,17 +125,21 @@ export function PostCard({ post, accountName, onChanged }: Props) {
           <>
             <button
               className="button"
-              disabled={pending !== '' || needsImage || !text.trim()}
-              onClick={handlePublish}
+              disabled={pending !== '' || needsImage || isIncomplete}
+              onClick={isPlanned ? handleApprove : handlePublish}
             >
-              Veröffentlichen
+              {isPlanned ? 'Freigeben' : 'Veröffentlichen'}
             </button>
             <button
               className="button quiet"
-              disabled={pending !== '' || text === post.text || !text.trim()}
-              onClick={() => run('Wird gespeichert …', () => updatePost(post.id, text))}
+              disabled={pending !== '' || isUnchanged || isIncomplete}
+              onClick={() =>
+                run('Wird gespeichert …', () =>
+                  updatePost(post.id, text, isPlanned ? fromField(moment) : null),
+                )
+              }
             >
-              Text speichern
+              {isPlanned ? 'Speichern' : 'Text speichern'}
             </button>
             <label className="button quiet file-button" aria-disabled={pending !== ''}>
               {post.image_url ? 'Bild ersetzen' : 'Bild hinzufügen'}
@@ -113,6 +152,15 @@ export function PostCard({ post, accountName, onChanged }: Props) {
             </label>
           </>
         )}
+        {post.status === 'approved' && (
+          <button
+            className="button quiet"
+            disabled={pending !== ''}
+            onClick={() => run('Wird zurückgezogen …', () => withdrawApproval(post.id))}
+          >
+            Freigabe zurückziehen
+          </button>
+        )}
         {post.link && (
           <a className="button quiet file-button" href={post.link} target="_blank" rel="noreferrer">
             Ansehen
@@ -122,7 +170,7 @@ export function PostCard({ post, accountName, onChanged }: Props) {
           Löschen
         </button>
       </div>
-      {isDraft && needsImage && <p>Instagram braucht ein Bild, bevor du veröffentlichen kannst.</p>}
+      {isDraft && needsImage && <p>Instagram braucht ein Bild, bevor du {isPlanned ? 'freigeben' : 'veröffentlichen'} kannst.</p>}
       <p role="status">{pending}</p>
     </li>
   )

@@ -1,11 +1,12 @@
 """Drafts and their publication. Used by the website and by the agents."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel
 
+from app.config import settings
 from app.encryption import DecryptionError, decrypt
 from app.social import instagram
 from app.storage import sign_files
@@ -15,6 +16,10 @@ from app.supabase import query_supabase
 MAX_TEXT_LENGTH = 2200
 # Long enough for Instagram to fetch an image.
 IMAGE_LINK_SECONDS = 3600
+# A post that could not go online in time, for example a New Year greeting, waits for a person.
+MAX_DELAY = timedelta(hours=1)
+# shortcut: posts per minute, raise it once many companies post at the same time.
+MAX_DUE_POSTS = 5
 
 
 class Connection(BaseModel):
@@ -47,7 +52,14 @@ def check_text(text: str) -> None:
         )
 
 
-def create_draft(token: str, agent_id: UUID, connection: Connection, text: str) -> UUID:
+def create_draft(
+    token: str,
+    agent_id: UUID,
+    connection: Connection,
+    text: str,
+    title: str = "",
+    scheduled_at: datetime | None = None,
+) -> UUID:
     check_text(text)
     owner = query_supabase(
         token, "GET", "connections", {"select": "company_id", "id": f"eq.{connection.id}"}
@@ -64,12 +76,14 @@ def create_draft(token: str, agent_id: UUID, connection: Connection, text: str) 
             "agent_id": str(agent_id),
             "connection_id": str(connection.id),
             "text": text,
+            "title": title,
+            "scheduled_at": scheduled_at.isoformat() if scheduled_at else None,
         },
     )
     return UUID(rows[0]["id"])
 
 
-def publish_post(token: str, post_id: UUID, text: str) -> None:
+def publish_post(token: str, post_id: UUID, text: str, expected: str = "draft") -> None:
     rows = query_supabase(
         token,
         "GET",
@@ -106,7 +120,7 @@ def publish_post(token: str, post_id: UUID, text: str) -> None:
         token,
         "PATCH",
         "posts",
-        {"id": f"eq.{post_id}", "status": "eq.draft", "select": "id"},
+        {"id": f"eq.{post_id}", "status": f"eq.{expected}", "select": "id"},
         {"status": "publishing", "text": text, "error": None},
     )
     if not claimed:
@@ -126,6 +140,50 @@ def publish_post(token: str, post_id: UUID, text: str) -> None:
         ) from None
     now = datetime.now(UTC).isoformat()
     _update(token, post_id, {"status": "published", "link": link, "published_at": now})
+
+
+def publish_due_posts() -> None:
+    """Publishes approved posts whose time has come. Runs without a user, for all companies."""
+    token = settings.supabase_secret_key.get_secret_value()
+    if not token:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Nicht eingerichtet.")
+    now = datetime.now(UTC)
+    earliest = (now - MAX_DELAY).isoformat()
+    _return_to_draft(
+        token,
+        {"scheduled_at": f"lt.{earliest}"},
+        "Der Zeitpunkt wurde verpasst. Wähle einen neuen und gib den Beitrag wieder frei.",
+    )
+    rows = query_supabase(
+        token,
+        "GET",
+        "posts",
+        {
+            "select": "id,text",
+            "status": "eq.approved",
+            "scheduled_at": f"lte.{now.isoformat()}",
+            "order": "scheduled_at",
+            "limit": str(MAX_DUE_POSTS),
+        },
+    )
+    for row in rows:
+        try:
+            publish_post(token, UUID(row["id"]), row["text"], expected="approved")
+        except HTTPException as error:
+            # Another run has it already, or a service is down and the next run tries again.
+            if error.status_code in (status.HTTP_409_CONFLICT, status.HTTP_502_BAD_GATEWAY):
+                continue
+            _return_to_draft(token, {"id": f"eq.{row['id']}"}, str(error.detail))
+
+
+def _return_to_draft(token: str, which: dict[str, str], error: str) -> None:
+    query_supabase(
+        token,
+        "PATCH",
+        "posts",
+        {**which, "status": "eq.approved", "select": "id"},
+        {"status": "draft", "error": error},
+    )
 
 
 def _update(token: str, post_id: UUID, values: dict[str, str | None]) -> None:
