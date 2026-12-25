@@ -15,19 +15,19 @@ class Settings(BaseSettings):
     # row level security, so it is never used for the request of a user.
     supabase_secret_key: SecretStr = SecretStr("")
 
-    # Encrypts the API keys and the access tokens of connected accounts.
+    # Encrypts the access tokens of connected accounts.
     settings_encryption_key: SecretStr = SecretStr("")
 
-    # Makes the files searchable by meaning. One central key, independent of the chat provider
-    # of a company. Without it, files are only searched by words.
+    # Makes the files searchable by meaning. Without a key, files are only searched by words.
     embedding_api_key: SecretStr = SecretStr("")
     embedding_base_url: str = "https://api.mistral.ai/v1"
     embedding_model: str = "mistral-embed"
 
-    # Used for companies without an own API key. Any provider with an OpenAI-compatible API,
-    # for example Ollama. SecretStr keeps the key out of logs.
-    llm_base_url: str = ""
-    llm_model: str = ""
+    # The model of all agents. Only this address of Mistral promises to process requests in the
+    # EU. Any other OpenAI-compatible API works as well. SecretStr keeps the key out of logs.
+    llm_base_url: str = "https://api.eu.mistral.ai/v1"
+    # A fixed version, because preview models may be trained with the data of customers.
+    llm_model: str = "mistral-small-2603"
     llm_api_key: SecretStr = SecretStr("")
 
 

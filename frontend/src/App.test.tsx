@@ -17,8 +17,6 @@ const NOVA = {
   name: 'Nova',
   role: 'Allgemeine Aufgaben',
   instructions: '',
-  provider: 'mistral',
-  model: 'model-a',
 }
 const SESSION = { data: { session: { access_token: 'token', user: { email: 'mia@example.com' } } } }
 const NO_SESSION = { data: { session: null } }
@@ -168,49 +166,22 @@ test('chats and keeps the question when the model fails', async () => {
   expect(screen.getByText('Guten Tag')).toBeTruthy()
 })
 
-test('stores an API key and creates an agent with it', async () => {
-  const keys: string[] = []
+test('creates an agent', async () => {
   vi.mocked(fetch).mockImplementation(
-    respond((path, init) => {
-      if (path === '/api/keys') return Response.json(keys)
-      if (path === '/api/keys/mistral/models') return Response.json(['model-a', 'model-b'])
-      if (path === '/api/keys/mistral' && init?.method === 'PUT') {
-        keys.push('mistral')
-        return new Response(null, { status: 204 })
-      }
-      if (path === '/api/agents' && init?.method === 'POST') {
-        return Response.json({ ...JSON.parse(String(init.body)), id: 'max' }, { status: 201 })
-      }
-    }),
+    respond((path, init) =>
+      path === '/api/agents' && init?.method === 'POST'
+        ? Response.json({ ...JSON.parse(String(init.body)), id: 'max' }, { status: 201 })
+        : undefined,
+    ),
   )
   renderApp()
-  await userEvent.click(await screen.findByRole('link', { name: 'Einstellungen' }))
-  const form = within(await screen.findByRole('form', { name: 'Mistral' }))
-  const key = form.getByLabelText<HTMLInputElement>('Mistral')
-  await userEvent.type(key, 'secret')
-  await userEvent.click(form.getByRole('button', { name: 'Speichern' }))
-  expect(await form.findByText('Geprüft und gespeichert.')).toBeTruthy()
-  expect(key.value).toBe('')
-  expect(sentBody('PUT')).toEqual({ api_key: 'secret' })
-
-  await userEvent.click(screen.getByRole('link', { name: 'Unternehmen' }))
-  await userEvent.click(screen.getByRole('link', { name: 'KI-Mitarbeiter anlegen' }))
+  await userEvent.click(await screen.findByRole('link', { name: 'KI-Mitarbeiter anlegen' }))
   await userEvent.type(screen.getByLabelText('Name'), 'Max')
   await userEvent.type(screen.getByLabelText('Aufgabe'), 'Vertrieb')
-  await screen.findByRole('option', { name: 'Mistral' })
-  await userEvent.selectOptions(screen.getByLabelText('Anbieter'), 'Mistral')
-  await screen.findByRole('option', { name: 'model-b' })
-  await userEvent.selectOptions(screen.getByLabelText('Modell'), 'model-b')
   await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }))
   expect(await screen.findByRole('heading', { name: 'Max' })).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Max' })).toBeTruthy()
-  expect(sentBody('POST')).toEqual({
-    name: 'Max',
-    role: 'Vertrieb',
-    instructions: '',
-    provider: 'mistral',
-    model: 'model-b',
-  })
+  expect(sentBody('POST')).toEqual({ name: 'Max', role: 'Vertrieb', instructions: '' })
 })
 
 test('deletes an agent', async () => {

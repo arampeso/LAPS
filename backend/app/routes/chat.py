@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.ai.agent import AgentError, ChatMessage, stream_answer
-from app.ai.providers import create_model
+from app.ai.model import create_model
 from app.routes.agents import find_agent
 from app.routes.auth import Token, me
 
@@ -25,7 +25,7 @@ def chat(request: ChatRequest, token: Token) -> StreamingResponse:
     if request.messages[-1].role != "user":
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Es fehlt eine Frage.")
     agent = find_agent(token, request.agent_id)
-    model = create_model(token, agent.provider, agent.model)
+    model = create_model()
     answer = stream_answer(model, token, agent, request.messages)
     # Wait for the first piece, so a failing provider still leads to a proper error status.
     try:

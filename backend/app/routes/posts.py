@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, status
 from pydantic import AwareDatetime, BaseModel
 
 from app.ai.agent import AgentError, write_post
-from app.ai.providers import create_model
+from app.ai.model import create_model
 from app.config import settings
 from app.routes.agents import find_agent
 from app.routes.auth import Token
@@ -140,7 +140,7 @@ def plan_post(agent_id: UUID, post: PlannedPost, token: Token) -> None:
     accounts = {account.id: account for account in read_connections(token, agent_id)}
     if post.connection_id not in accounts:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Diese Verbindung gibt es nicht mehr.")
-    model = create_model(token, agent.provider, agent.model)
+    model = create_model()
     try:
         written = write_post(model, token, agent, post.title, post.notes)
     except AgentError as error:

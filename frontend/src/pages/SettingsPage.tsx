@@ -1,5 +1,4 @@
 import type { CurrentUser } from '../api.ts'
-import { ApiKeys } from '../components/ApiKeys.tsx'
 import { CompanyForm } from '../components/CompanyForm.tsx'
 
 interface Props {
@@ -18,7 +17,10 @@ export function SettingsPage({ user, onCompanySaved }: Props) {
         <dd>{user.email}</dd>
       </dl>
       <CompanyForm onSaved={onCompanySaved} />
-      <ApiKeys />
+      <p>
+        Fragen, Verlauf und passende Textstellen aus euren Dateien gehen zum Beantworten an den
+        KI-Anbieter Mistral.
+      </p>
     </>
   )
 }

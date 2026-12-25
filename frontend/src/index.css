@@ -418,12 +418,6 @@ h2 {
   color: #101418;
 }
 
-.block .model {
-  margin-top: auto;
-  padding-top: 12px;
-  font-size: 14px;
-}
-
 .block.new {
   align-items: center;
   justify-content: center;

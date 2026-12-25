@@ -28,7 +28,7 @@ def mock_database(
         calls.append((method, table, kwargs))
         rows: list[dict[str, Any]] = [{"company_id": "company-of-mia"}]
         if table == "agents":
-            rows = [{**AGENT, "provider": None, "model": None}] if agent_exists else []
+            rows = [AGENT] if agent_exists else []
         elif table == "events":
             rows = [{"id": EVENT_ID, **(kwargs["json"] or EVENT)}] if event_exists else []
         return httpx.Response(200, json=rows, request=httpx.Request(method, url))
