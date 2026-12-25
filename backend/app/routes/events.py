@@ -1,5 +1,6 @@
 """The calendar of a company, with its own entries and those for its agents."""
 
+from datetime import UTC
 from typing import Annotated, Any, Self
 from uuid import UUID
 
@@ -10,7 +11,7 @@ from app.routes.agents import find_agent
 from app.routes.auth import Token
 from app.routes.fields import text
 from app.routes.topics import find_topic
-from app.supabase import between, get_profile, query_supabase
+from app.supabase import get_profile, query_supabase
 
 router = APIRouter()
 
@@ -21,6 +22,8 @@ class EventUpdate(BaseModel):
     starts_at: AwareDatetime
     # Entries from before the end was added have none.
     ends_at: AwareDatetime | None = None
+    # Then the entry goes from midnight to midnight after its last day.
+    all_day: bool = False
     agent_id: UUID | None = None
     topic_id: UUID | None = None
 
@@ -28,6 +31,8 @@ class EventUpdate(BaseModel):
     def check_end(self) -> Self:
         if self.ends_at and self.ends_at <= self.starts_at:
             raise ValueError("The end must be after the start.")
+        if self.all_day and not self.ends_at:
+            raise ValueError("An entry for the whole day needs an end.")
         return self
 
 
@@ -48,13 +53,15 @@ def check_values(token: str, event: EventUpdate) -> dict[str, Any]:
 
 @router.get("/api/events")
 def read_events(start: AwareDatetime, end: AwareDatetime, token: Token) -> list[Event]:
+    first, last = start.astimezone(UTC).isoformat(), end.astimezone(UTC).isoformat()
     rows = query_supabase(
         token,
         "GET",
         "events",
         {
             "select": EVENT_COLUMNS,
-            "and": between("starts_at", start, end),
+            # Includes entries of several days that started before the period.
+            "and": f"(starts_at.lt.{last},or(starts_at.gte.{first},ends_at.gt.{first}))",
             "order": "starts_at,title",
         },
     )

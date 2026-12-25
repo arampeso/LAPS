@@ -65,6 +65,8 @@ export interface EventDetails {
   starts_at: string
   /** Missing for entries from before the end was added. */
   ends_at: string | null
+  /** Then the entry goes from midnight to midnight after its last day. */
+  all_day: boolean
   /** Without an agent, the entry belongs to the company itself. */
   agent_id: string | null
   topic_id: string | null

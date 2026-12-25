@@ -41,10 +41,20 @@ export function EntryForm(props: Props) {
   // Remembers the agent, so a late answer never shows up under another one.
   const [loaded, setLoaded] = useState<{ agentId: string; connections: Connection[] }>()
   const [connectionId, setConnectionId] = useState('')
-  const [day, startTime] = toField(event?.starts_at ?? start).split('T')
+  const [allDayChecked, setAllDayChecked] = useState(event?.all_day ?? false)
+  // Only for entries of the company itself.
+  const allDay = allDayChecked && agentId === ''
+  const [date, setDate] = useState(toField(event?.starts_at ?? start).split('T')[0])
+  const [lastDate, setLastDate] = useState(
+    // The end is the midnight after the last day.
+    event?.all_day ? toField(new Date(Date.parse(event.ends_at!) - 1)).split('T')[0] : date,
+  )
+  // The midnights of an entry for the whole day are no useful times to start with.
+  const timed = event?.all_day ? undefined : event
+  const startTime = timed ? toField(timed.starts_at).split('T')[1] : '09:00'
   const [from, setFrom] = useState(startTime)
   const [to, setTo] = useState(
-    event ? (event.ends_at ? toField(event.ends_at).split('T')[1] : '') : hourAfter(startTime),
+    timed ? (timed.ends_at ? toField(timed.ends_at).split('T')[1] : '') : hourAfter(startTime),
   )
   const [error, setError] = useState('')
   const [pending, setPending] = useState('')
@@ -87,8 +97,7 @@ export function EntryForm(props: Props) {
     const form = new FormData(submission.currentTarget)
     const title = String(form.get('title'))
     const notes = String(form.get('notes'))
-    const date = String(form.get('date'))
-    const moment = fromField(`${date}T${from}`)
+    const moment = fromField(`${date}T${allDay ? '00:00' : from}`)
     if (canPost && connectionId) {
       void run(
         `${agent?.name} schreibt den Beitrag …`,
@@ -97,15 +106,23 @@ export function EntryForm(props: Props) {
       )
       return
     }
-    if (to && to <= from) {
+    if (allDay && lastDate < date) {
+      setError('Der letzte Tag darf nicht vor dem ersten liegen.')
+      return
+    }
+    if (!allDay && to && to <= from) {
       setError('Das Ende muss nach dem Anfang liegen.')
       return
     }
+    const midnight = new Date(`${lastDate}T00:00`)
+    midnight.setDate(midnight.getDate() + 1)
+    const end = to ? fromField(`${date}T${to}`) : null
     const details = {
       title,
       notes,
       starts_at: moment,
-      ends_at: to ? fromField(`${date}T${to}`) : null,
+      ends_at: allDay ? midnight.toISOString() : end,
+      all_day: allDay,
       agent_id: agentId || null,
       // The entries of an agent have the color of the agent.
       topic_id: agentId ? null : topicId || null,
@@ -124,6 +141,12 @@ export function EntryForm(props: Props) {
       await (event ? updateEvent(event.id, details) : createEvent(details))
     }
     void run('Wird gespeichert …', save, moment)
+  }
+
+  function handleDate(value: string) {
+    setDate(value)
+    // A single day stays a single day.
+    if (lastDate === date || lastDate < value) setLastDate(value)
   }
 
   function handleFrom(time: string) {
@@ -233,21 +256,49 @@ export function EntryForm(props: Props) {
         </div>
       )}
       <div className="when">
-        <label>
-          Datum
-          <input name="date" type="date" required defaultValue={day} />
-        </label>
-        <label>
-          {connectionId ? 'Uhrzeit' : 'Von'}
+        {agentId === '' && (
+          <label className="check wide">
+            <input
+              type="checkbox"
+              checked={allDay}
+              onChange={(change) => setAllDayChecked(change.target.checked)}
+            />
+            Ganztägig
+          </label>
+        )}
+        <label className={allDay ? undefined : 'wide'}>
+          {allDay ? 'Erster Tag' : 'Datum'}
           <input
-            type="time"
+            type="date"
             required
-            value={from}
-            onChange={(change) => handleFrom(change.target.value)}
+            value={date}
+            onChange={(change) => handleDate(change.target.value)}
           />
         </label>
+        {allDay && (
+          <label>
+            Letzter Tag
+            <input
+              type="date"
+              required
+              value={lastDate}
+              onChange={(change) => setLastDate(change.target.value)}
+            />
+          </label>
+        )}
+        {!allDay && (
+          <label>
+            {connectionId ? 'Uhrzeit' : 'Von'}
+            <input
+              type="time"
+              required
+              value={from}
+              onChange={(change) => handleFrom(change.target.value)}
+            />
+          </label>
+        )}
         {/* A post goes online at one moment, so it has no end. */}
-        {!connectionId && (
+        {!connectionId && !allDay && (
           <label>
             Bis
             <input

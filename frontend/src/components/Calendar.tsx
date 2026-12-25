@@ -72,6 +72,7 @@ export function Calendar({ agents }: { agents: Agent[] }) {
       title: event.title,
       start: event.starts_at,
       end: event.ends_at ?? undefined,
+      allDay: event.all_day,
       ...lookOf(event.agent_id, event.topic_id),
     })),
     ...posts.map((post) => ({
@@ -147,7 +148,10 @@ export function Calendar({ agents }: { agents: Agent[] }) {
         navLinks
         navLinkDayClick={showDay}
         dateClick={({ date }) => showDay(date)}
-        eventClick={({ event }) => showDay(event.start!)}
+        // An entry can start before the period, where the other entries are not loaded.
+        eventClick={({ event }) =>
+          showDay(range && event.start! < range.start ? range.start : event.start!)
+        }
         datesSet={({ start, end }) => setRange({ start, end })}
         events={entries}
       />

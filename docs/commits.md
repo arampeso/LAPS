@@ -211,3 +211,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Termine haben jetzt Datum, Anfang und Ende. Geplante Beiträge behalten eine feste Uhrzeit. Jede Firma legt eigene Themen mit Farbe an, direkt beim Eintragen oder über „Themen“ am Kalender. Eigene Termine zeigen die Farbe ihres Themas, ohne Thema sind sie grau. Neu sind die Tabelle `topics` und die Spalten `ends_at` und `topic_id` in `events` (Migration `event_end_and_topics`).
 
 **Warum so:** Der Projektinhaber möchte Zeiträume statt einzelner Uhrzeiten und Termine nach Themen unterscheiden. Ein Beitrag geht in einem Moment online, deshalb hat er kein Ende. Vorgegebene Themen gibt es nicht, weil jede Firma andere braucht. Einträge der KI-Mitarbeiter behalten deren Farbe. Wird ein Thema gelöscht, bleiben seine Termine. Die Migration muss laufen, bevor diese Version online geht. Termine über Mitternacht gehen noch nicht.
+
+## 2026-12-25: feat(kalender): Ganztägige Termine, auch über mehrere Tage
+
+**Was:** Eigene Termine haben ein Häkchen „Ganztägig“. Statt der Uhrzeiten wählt man dann den ersten und letzten Tag, und der Termin steht als ein Balken im Kalender. Neu ist die Spalte `all_day` in `events` (Migration `all_day_events`).
+
+**Warum so:** Der Projektinhaber möchte auch Urlaub oder Messen eintragen. Ein ganztägiger Termin geht von Mitternacht bis Mitternacht nach dem letzten Tag, so reichen die vorhandenen Spalten für Anfang und Ende. Der Kalender lädt jetzt auch Termine, die vor dem gezeigten Monat begonnen haben. Beiträge behalten eine feste Uhrzeit. Die Migration muss laufen, bevor diese Version online geht.

@@ -842,8 +842,21 @@ h2 {
   gap: 12px;
 }
 
-.when label:first-child {
+.when .wide {
   grid-column: 1 / -1;
+}
+
+.when .check {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.agent-form .check input {
+  flex: none;
+  width: 22px;
+  min-height: 22px;
+  accent-color: var(--ink);
 }
 
 .topics {

@@ -339,6 +339,7 @@ test('adds, changes and deletes an own entry in the calendar', async () => {
     notes: '',
     starts_at: start.toISOString(),
     ends_at: end.toISOString(),
+    all_day: false,
     agent_id: null,
     topic_id: 'topic',
   })
@@ -349,6 +350,29 @@ test('adds, changes and deletes an own entry in the calendar', async () => {
   await userEvent.type(screen.getByLabelText('Was'), ' Kabel')
   await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Lieferung Kabel öffnen' }))
+  await userEvent.click(screen.getByLabelText('Ganztägig'))
+  expect(screen.queryByLabelText('Von')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  expect(await screen.findByText('Ganztägig Lieferung Kabel')).toBeTruthy()
+  start.setHours(0, 0)
+  end.setHours(24, 0)
+  expect(events[0]).toMatchObject({
+    starts_at: start.toISOString(),
+    ends_at: end.toISOString(),
+    all_day: true,
+  })
+  await userEvent.click(screen.getByRole('button', { name: 'Lieferung Kabel öffnen' }))
+  const lastDay = new Date(start)
+  lastDay.setDate(lastDay.getDate() + 2)
+  const last = screen.getByLabelText('Letzter Tag')
+  fireEvent.change(last, { target: { value: '2020-01-01' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  expect(screen.getByRole('alert').textContent).toMatch(/nicht vor dem ersten/)
+  fireEvent.change(last, { target: { value: lastDay.toLocaleDateString('sv-SE') } })
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  end.setDate(end.getDate() + 2)
+  await waitFor(() => expect(events[0]).toMatchObject({ ends_at: end.toISOString() }))
+  await userEvent.click(screen.getByRole('button', { name: 'Lieferung Kabel öffnen' }))
   await userEvent.click(screen.getByRole('button', { name: 'Löschen' }))
   expect(await screen.findByText('Noch keine Einträge.')).toBeTruthy()
 })

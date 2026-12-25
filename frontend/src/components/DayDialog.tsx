@@ -6,11 +6,18 @@ import { PostCard } from './PostCard.tsx'
 
 const DAY = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })
 const TIME = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
+const DAYS = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' })
 const POST_STATES = {
   draft: 'Wartet auf deine Freigabe',
   approved: 'Freigegeben, geht von selbst online',
   publishing: 'Unklar, ob er online ist',
   published: 'Veröffentlicht',
+}
+
+/** The days of an entry for whole days, which ends at midnight after the last one. */
+function formatDays(start: string, end: string): string {
+  const [first, last] = [new Date(start), new Date(Date.parse(end) - 1)]
+  return first.toDateString() === last.toDateString() ? 'Ganztägig' : DAYS.formatRange(first, last)
 }
 
 interface Props {
@@ -36,13 +43,19 @@ export function DayDialog(props: Props) {
     dialog.current?.showModal()
   }, [])
 
-  const isToday = (moment: string) => new Date(moment).toDateString() === date.toDateString()
+  const midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  const nextMidnight = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)
+  function isOnDay({ moment, end }: { moment: string; end: string | null }) {
+    const start = new Date(moment)
+    return start < nextMidnight && (start >= midnight || (end !== null && new Date(end) > midnight))
+  }
   const entries = [
     ...events.map((event) => ({
       id: event.id,
       title: event.title,
       moment: event.starts_at,
       end: event.ends_at,
+      allDay: event.all_day,
       agentId: event.agent_id,
       topic: topics.find((topic) => topic.id === event.topic_id),
       state: event.agent_id ? 'Vorgemerkt' : 'Eigener Termin',
@@ -53,13 +66,14 @@ export function DayDialog(props: Props) {
       title: post.title,
       moment: post.scheduled_at!,
       end: null,
+      allDay: false,
       agentId: post.agent_id as string | null,
       topic: undefined,
       state: `Instagram · ${POST_STATES[post.status]}`,
       needsApproval: post.status === 'draft',
     })),
   ]
-    .filter(({ moment }) => isToday(moment))
+    .filter(isOnDay)
     .sort((a, b) => Date.parse(a.moment) - Date.parse(b.moment))
 
   const event = events.find(({ id }) => id === open)
@@ -104,7 +118,7 @@ export function DayDialog(props: Props) {
           <h2>{DAY.format(date)}</h2>
           {entries.length === 0 && <p>Noch keine Einträge.</p>}
           <ul className="entries" aria-label="Einträge">
-            {entries.map(({ id, title, moment, end, agentId, topic, state, needsApproval }) => {
+            {entries.map(({ id, title, moment, end, allDay, agentId, topic, state, needsApproval }) => {
               const agent = agents.find((candidate) => candidate.id === agentId)
               return (
                 <li key={id}>
@@ -115,8 +129,13 @@ export function DayDialog(props: Props) {
                   )}
                   <div>
                     <strong>
-                      {TIME.format(new Date(moment))}
-                      {end && `–${TIME.format(new Date(end))}`} {title}
+                      {allDay && end
+                        ? formatDays(moment, end)
+                        : [moment, end]
+                            .filter((time) => time !== null)
+                            .map((time) => TIME.format(new Date(time)))
+                            .join('–')}{' '}
+                      {title}
                     </strong>
                     <span>{agent ? `${agent.name} · ${state}` : (topic?.name ?? state)}</span>
                   </div>
