@@ -20,6 +20,7 @@ class AgentUpdate(BaseModel):
     name: Annotated[str, text(60, min_length=1)]
     role: Annotated[str, text(100)] = ""
     instructions: Annotated[str, text(4000)] = ""
+    writes_posts: bool = False
 
 
 def find_agent(token: str, agent_id: UUID) -> Agent:
@@ -58,7 +59,9 @@ def create_agent(agent: AgentUpdate, token: Token) -> Agent:
 
 @router.put("/api/agents/{agent_id}")
 def update_agent(agent_id: UUID, agent: AgentUpdate, token: Token) -> Agent:
-    rows = save_agent(token, "PATCH", {"id": f"eq.{agent_id}"}, agent.model_dump())
+    rows = save_agent(
+        token, "PATCH", {"id": f"eq.{agent_id}"}, agent.model_dump(exclude_unset=True)
+    )
     if not rows:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Diesen KI-Mitarbeiter gibt es nicht.")
     return Agent.model_validate(rows[0])

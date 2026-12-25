@@ -23,6 +23,7 @@ AGENT = {
     "name": "Max",
     "role": "Vertrieb",
     "instructions": "Sprich Kunden mit Sie an.",
+    "writes_posts": True,
 }
 MESSAGE = {"role": "user", "content": "Wie viele Urlaubstage gibt es?"}
 QUESTION = {"agent_id": AGENT_ID, "messages": [MESSAGE]}
@@ -226,6 +227,15 @@ def test_only_posts_to_connected_accounts(monkeypatch: pytest.MonkeyPatch) -> No
     client.post("/api/chat", json=QUESTION)
     assert events == []
     assert "Dieses Konto gibt es nicht" in str(model.seen[1][-1].content)
+
+
+def test_only_writes_posts_if_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
+    connect(monkeypatch)
+    agent = {**AGENT, "writes_posts": False}
+    monkeypatch.setattr("app.routes.agents.query_supabase", lambda *_: [agent])
+    model = use_model(monkeypatch, [AIMessage("Hallo")])
+    assert client.post("/api/chat", json=QUESTION).status_code == 200
+    assert "create_post" not in str(model.seen[0][0].content)
 
 
 def test_hides_unknown_agents(monkeypatch: pytest.MonkeyPatch) -> None:

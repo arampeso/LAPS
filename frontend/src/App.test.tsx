@@ -17,6 +17,7 @@ const NOVA = {
   name: 'Nova',
   role: 'Allgemeine Aufgaben',
   instructions: '',
+  writes_posts: true,
 }
 const SESSION = { data: { session: { access_token: 'token', user: { email: 'mia@example.com' } } } }
 const NO_SESSION = { data: { session: null } }
@@ -178,10 +179,11 @@ test('creates an agent', async () => {
   await userEvent.click(await screen.findByRole('link', { name: 'KI-Mitarbeiter anlegen' }))
   await userEvent.type(screen.getByLabelText('Name'), 'Max')
   await userEvent.type(screen.getByLabelText('Aufgabe'), 'Vertrieb')
+  await userEvent.click(screen.getByLabelText('Darf Beiträge für Instagram schreiben'))
   await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }))
   expect(await screen.findByRole('heading', { name: 'Max' })).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Max' })).toBeTruthy()
-  expect(sentBody('POST')).toEqual({ name: 'Max', role: 'Vertrieb', instructions: '' })
+  expect(sentBody('POST')).toEqual({ name: 'Max', role: 'Vertrieb', instructions: '', writes_posts: true })
 })
 
 test('deletes an agent', async () => {
@@ -232,11 +234,6 @@ test('publishes a draft with the text on the page', async () => {
   vi.mocked(fetch).mockImplementation(
     respond(
       (path) => {
-        if (path === '/api/agents/nova/connections') {
-          return Response.json([
-            { id: 'page', account_name: 'muster' },
-          ])
-        }
         if (path === '/api/agents/nova/posts') {
           return Response.json([post, { ...post, id: 'second', image_url: null }])
         }
@@ -250,7 +247,7 @@ test('publishes a draft with the text on the page', async () => {
   )
   renderApp()
   await userEvent.click(await screen.findByRole('link', { name: 'Nova' }))
-  await userEvent.click(screen.getByRole('link', { name: 'Connections' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Beiträge' }))
   const [first, second] = within(await screen.findByRole('list', { name: 'Beiträge' })).getAllByRole(
     'listitem',
   )
@@ -269,7 +266,7 @@ test('connects Instagram with a token', async () => {
   vi.mocked(fetch).mockImplementation(
     respond(
       (path, init) => {
-        if (path !== '/api/agents/nova/connections') return undefined
+        if (path !== '/api/connections') return undefined
         if (init?.method !== 'POST') return Response.json(connections)
         connections.push({ id: 'insta', account_name: 'muster' })
         return new Response(null, { status: 204 })
@@ -277,7 +274,7 @@ test('connects Instagram with a token', async () => {
       [NOVA],
     ),
   )
-  renderApp('/team/nova/connections')
+  renderApp('/einstellungen')
   const token = await screen.findByLabelText<HTMLInputElement>('Zugangsschlüssel')
   await userEvent.type(token, 'secret')
   await userEvent.click(screen.getByRole('button', { name: 'Verbinden' }))
@@ -386,7 +383,7 @@ test('plans a post and approves it', async () => {
   vi.mocked(fetch).mockImplementation(
     respond(
       (path, init) => {
-        if (path === '/api/agents/nova/connections') {
+        if (path === '/api/connections') {
           return Response.json([{ id: 'page', account_name: 'muster' }])
         }
         if (path === '/api/agents/nova/posts') {
@@ -436,6 +433,16 @@ test('plans a post and approves it', async () => {
   expect(posts[0].status).toBe('approved')
   await userEvent.click(screen.getByRole('button', { name: 'Freigabe zurückziehen' }))
   expect(await screen.findByRole('button', { name: 'Freigeben' })).toBeTruthy()
+})
+
+test('plans no post for an agent that may not write any', async () => {
+  vi.mocked(fetch).mockImplementation(respond(undefined, [{ ...NOVA, writes_posts: false }]))
+  renderApp()
+  await userEvent.click(await screen.findByRole('button', { name: 'Neuer Eintrag' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Für KI-Mitarbeiter' }))
+  expect(screen.getByText(/schalte das unter „Anpassen“ ein/)).toBeTruthy()
+  expect(screen.queryByLabelText('Was soll passieren?')).toBeNull()
+  expect(fetch).not.toHaveBeenCalledWith('/api/connections', expect.anything())
 })
 
 test('uploads files and explains which one failed', async () => {

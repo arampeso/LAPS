@@ -16,7 +16,7 @@ from app.supabase import auth_headers
 client = TestClient(app, headers={"Authorization": "Bearer token-of-mia"})
 AGENT_ID = "525539cd-4b6b-4d5d-a606-20d2f9da09be"
 POST_ID = "a3343de1-9793-46ba-966c-b089649297d4"
-CONNECT_PATH = f"/api/agents/{AGENT_ID}/connections"
+CONNECT_PATH = "/api/connections"
 ACCOUNTS = "me/assigned_instagram_accounts"
 FINISHED = httpx.Response(200, json={"status_code": "FINISHED"})
 JPEG = b"\xff\xd8\xff rest of the image"
@@ -51,6 +51,7 @@ class Services:
         self.saved: list[dict[str, str]] = []
         self.token = encrypt(SecretStr("account-token"))
         self.created: dict[str, Any] = {}
+        self.writes_posts = True
         self.images: list[tuple[str, str, Any]] = []
 
     def request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
@@ -78,6 +79,7 @@ class Services:
             result = [{"id": "file", "company_id": "company"}] if method == "GET" else []
         elif path.endswith("/agents"):
             result = [{"id": AGENT_ID, "name": "Max", "role": "", "instructions": ""}]
+            result[0]["writes_posts"] = self.writes_posts
         elif path.endswith("/connections"):
             if method in ("POST", "PATCH"):
                 self.saved = kwargs["json"]
@@ -138,6 +140,7 @@ def test_connects_all_accounts_of_a_token(monkeypatch: pytest.MonkeyPatch) -> No
     ]
     for row in services.saved:
         assert row["company_id"] == "company"
+        assert "agent_id" not in row
         assert decrypt(row["encrypted_token"]).get_secret_value() == "new-token"
     # The token never reaches the website.
     assert client.get(CONNECT_PATH).json() == [{"id": AGENT_ID, "account_name": "muster"}]
@@ -327,6 +330,10 @@ def test_an_agent_writes_a_planned_post(monkeypatch: pytest.MonkeyPatch) -> None
     # It stays a draft until a person approves it.
     assert "status" not in services.created
     assert client.post(path, json={**plan, "connection_id": POST_ID}).status_code == 404
+    services.writes_posts = False
+    refusal = client.post(path, json=plan)
+    assert refusal.status_code == 403
+    assert "Anpassen" in refusal.json()["detail"]
 
 
 def test_replaces_an_image(monkeypatch: pytest.MonkeyPatch) -> None:

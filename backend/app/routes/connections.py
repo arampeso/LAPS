@@ -1,4 +1,4 @@
-"""The Instagram accounts an agent writes posts for."""
+"""The Instagram accounts of a company."""
 
 from typing import Annotated
 from uuid import UUID
@@ -7,7 +7,6 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field, SecretStr
 
 from app.encryption import encrypt
-from app.routes.agents import find_agent
 from app.routes.auth import Token
 from app.social import instagram
 from app.social.posts import Connection, read_connections, read_image_paths
@@ -22,14 +21,13 @@ class NewConnection(BaseModel):
     access_token: Annotated[SecretStr, Field(min_length=1, max_length=1000)]
 
 
-@router.get("/api/agents/{agent_id}/connections")
-def list_connections(agent_id: UUID, token: Token) -> list[Connection]:
-    return read_connections(token, agent_id)
+@router.get("/api/connections")
+def list_connections(token: Token) -> list[Connection]:
+    return read_connections(token)
 
 
-@router.post("/api/agents/{agent_id}/connections", status_code=status.HTTP_204_NO_CONTENT)
-def connect(agent_id: UUID, connection: NewConnection, token: Token) -> None:
-    find_agent(token, agent_id)
+@router.post("/api/connections", status_code=status.HTTP_204_NO_CONTENT)
+def connect(connection: NewConnection, token: Token) -> None:
     company_id = get_profile(token, "company_id")["company_id"]
     encrypted = encrypt(connection.access_token)
     try:
@@ -46,11 +44,10 @@ def connect(agent_id: UUID, connection: NewConnection, token: Token) -> None:
         token,
         "POST",
         "connections",
-        {"on_conflict": "agent_id,platform,account_id", "select": "id"},
+        {"on_conflict": "company_id,platform,account_id", "select": "id"},
         [
             {
                 "company_id": company_id,
-                "agent_id": str(agent_id),
                 "platform": "instagram",
                 "account_id": account_id,
                 "account_name": account_name,

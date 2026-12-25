@@ -1,31 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import {
-  type Agent,
-  type Connection,
-  deleteConnection,
-  fetchConnections,
-  fetchPosts,
-  type Post,
-} from '../api.ts'
+import { type Connection, deleteConnection, fetchConnections } from '../api.ts'
 import { ConnectInstagram } from './ConnectInstagram.tsx'
-import { PostCard } from './PostCard.tsx'
 
-export function Connections({ agent }: { agent: Agent }) {
+/** The Instagram accounts of the company. */
+export function Connections() {
   const [connections, setConnections] = useState<Connection[]>()
-  const [posts, setPosts] = useState<Post[]>([])
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
 
   const load = useCallback(
-    () =>
-      Promise.all([fetchConnections(agent.id), fetchPosts(agent.id)]).then(
-        ([loaded, loadedPosts]) => {
-          setConnections(loaded)
-          setPosts(loadedPosts)
-        },
-        (reason: Error) => setError(reason.message),
-      ),
-    [agent.id],
+    () => fetchConnections().then(setConnections, (reason: Error) => setError(reason.message)),
+    [],
   )
 
   useEffect(() => {
@@ -46,7 +31,7 @@ export function Connections({ agent }: { agent: Agent }) {
   }
 
   function handleDelete(connection: Connection) {
-    const question = `Instagram-Konto „${connection.account_name}“ trennen? Seine Beiträge verschwinden aus LAPS, bleiben aber online.`
+    const question = `Instagram-Konto „${connection.account_name}“ trennen? Das gilt für alle KI-Mitarbeiter. Entwürfe und geplante Beiträge werden gelöscht, veröffentlichte bleiben online.`
     if (window.confirm(question)) void run(() => deleteConnection(connection.id))
   }
 
@@ -70,10 +55,11 @@ export function Connections({ agent }: { agent: Agent }) {
   return (
     <>
       <section className="connections">
-        <h2>Konten</h2>
+        <h2>Instagram</h2>
         <p>
-          Für diese Instagram-Konten schreibt {agent.name} Beiträge. Es muss ein professionelles
-          Konto sein (Business oder Creator).
+          Verbinde ein Konto einmal für die ganze Firma. Welche KI-Mitarbeiter dafür Beiträge
+          schreiben, stellst du bei jedem unter „Anpassen“ ein. Es muss ein professionelles Konto
+          sein (Business oder Creator).
         </p>
         {connections.length > 0 && (
           <ul className="files" aria-label="Konten">
@@ -97,23 +83,7 @@ export function Connections({ agent }: { agent: Agent }) {
         )}
         {error && <p role="alert">{error}</p>}
       </section>
-      <ConnectInstagram agent={agent} onConnected={load} />
-      {connections.length > 0 && (
-        <section className="connections">
-          <h2>Beiträge</h2>
-          {posts.length === 0 && (
-            <p>
-              Noch keine Beiträge. Bitte {agent.name} im Chat darum, zum Beispiel: „Schreib einen
-              Instagram-Beitrag über unsere neuen Öffnungszeiten.“
-            </p>
-          )}
-          <ul className="posts" aria-label="Beiträge">
-            {posts.map((post) => (
-              <PostCard key={post.id} post={post} onChanged={load} />
-            ))}
-          </ul>
-        </section>
-      )}
+      <ConnectInstagram onConnected={load} />
     </>
   )
 }

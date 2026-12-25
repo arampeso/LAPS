@@ -25,6 +25,8 @@ export interface AgentDetails {
   name: string
   role: string
   instructions: string
+  /** Whether it may write posts for the Instagram accounts of the company. */
+  writes_posts: boolean
 }
 
 export interface Agent extends AgentDetails {
@@ -229,8 +231,8 @@ export function deleteDocument(id: string): Promise<void> {
   return request(`/api/documents/${id}`, 'DELETE')
 }
 
-export function fetchConnections(agentId: string): Promise<Connection[]> {
-  return request(`/api/agents/${agentId}/connections`)
+export function fetchConnections(): Promise<Connection[]> {
+  return request('/api/connections')
 }
 
 export function deleteConnection(id: string): Promise<void> {
@@ -238,8 +240,8 @@ export function deleteConnection(id: string): Promise<void> {
 }
 
 /** Connects all Instagram accounts the access token of Meta was made for. */
-export function connectInstagram(agentId: string, accessToken: string): Promise<void> {
-  return request(`/api/agents/${agentId}/connections`, 'POST', { access_token: accessToken })
+export function connectInstagram(accessToken: string): Promise<void> {
+  return request('/api/connections', 'POST', { access_token: accessToken })
 }
 
 export function fetchPosts(agentId: string): Promise<Post[]> {

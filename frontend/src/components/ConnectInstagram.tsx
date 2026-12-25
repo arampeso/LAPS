@@ -1,12 +1,7 @@
 import { type FormEvent, useState } from 'react'
-import { type Agent, connectInstagram } from '../api.ts'
+import { connectInstagram } from '../api.ts'
 
-interface Props {
-  agent: Agent
-  onConnected: () => Promise<void>
-}
-
-export function ConnectInstagram({ agent, onConnected }: Props) {
+export function ConnectInstagram({ onConnected }: { onConnected: () => Promise<void> }) {
   const [token, setToken] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -18,7 +13,7 @@ export function ConnectInstagram({ agent, onConnected }: Props) {
     setNotice('')
     setPending(true)
     try {
-      await connectInstagram(agent.id, token)
+      await connectInstagram(token)
       setToken('')
       await onConnected()
       setNotice('Verbunden.')
@@ -30,8 +25,8 @@ export function ConnectInstagram({ agent, onConnected }: Props) {
   }
 
   return (
-    <section className="agent-form">
-      <h2>Instagram verbinden</h2>
+    <div className="agent-form">
+      <h3>Konto verbinden oder Zugangsschlüssel erneuern</h3>
       <p>Dafür brauchst du einmalig eine App bei Meta. Sie erzeugt den Zugangsschlüssel.</p>
       <ol className="steps">
         <li>
@@ -85,6 +80,6 @@ export function ConnectInstagram({ agent, onConnected }: Props) {
         {error && <p role="alert">{error}</p>}
         <p role="status">{notice}</p>
       </form>
-    </section>
+    </div>
   )
 }

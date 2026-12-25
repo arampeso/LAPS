@@ -1,9 +1,9 @@
 import { Navigate, NavLink, useParams } from 'react-router'
 import { type Agent, updateAgent } from '../api.ts'
 import { AgentForm } from '../components/AgentForm.tsx'
+import { AgentPosts } from '../components/AgentPosts.tsx'
 import { Avatar } from '../components/Avatar.tsx'
 import { Chat } from '../components/Chat.tsx'
-import { Connections } from '../components/Connections.tsx'
 import { DeleteAgent } from '../components/DeleteAgent.tsx'
 import { KnowledgeFiles } from '../components/KnowledgeFiles.tsx'
 
@@ -33,7 +33,7 @@ export function AgentPage({ agents, onSaved, onDeleted }: Props) {
           Chat
         </NavLink>
         <NavLink to={`${path}/wissen`}>Eigenes Wissen</NavLink>
-        <NavLink to={`${path}/connections`}>Connections</NavLink>
+        <NavLink to={`${path}/beitraege`}>Beiträge</NavLink>
         <NavLink to={`${path}/einstellungen`}>Anpassen</NavLink>
       </nav>
       {/* Stays in the page while another tab is open, so the conversation is kept. */}
@@ -47,7 +47,7 @@ export function AgentPage({ agents, onSaved, onDeleted }: Props) {
           description={`Diese Dateien kennt nur ${agent.name}. Das Wissen der Firma kommt automatisch dazu.`}
         />
       )}
-      {tab === 'connections' && <Connections key={agent.id} agent={agent} />}
+      {tab === 'beitraege' && <AgentPosts key={agent.id} agent={agent} />}
       {tab === 'einstellungen' && (
         <>
           <AgentForm

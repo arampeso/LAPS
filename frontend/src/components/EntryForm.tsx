@@ -38,9 +38,9 @@ export function EntryForm(props: Props) {
   const [agentId, setAgentId] = useState(event?.agent_id ?? '')
   /** The id of a topic, "new", or empty. */
   const [topicId, setTopicId] = useState(event?.topic_id ?? '')
-  // Remembers the agent, so a late answer never shows up under another one.
-  const [loaded, setLoaded] = useState<{ agentId: string; connections: Connection[] }>()
-  const [connectionId, setConnectionId] = useState('')
+  const [connections, setConnections] = useState<Connection[]>()
+  /** The chosen account, or empty to only make a note. */
+  const [choice, setChoice] = useState<string>()
   const [day, startTime] = toField(event?.starts_at ?? start).split('T')
   const [from, setFrom] = useState(startTime)
   const [to, setTo] = useState(
@@ -51,23 +51,20 @@ export function EntryForm(props: Props) {
 
   const agent = agents.find(({ id }) => id === agentId)
   // An existing entry stays what it is, only new ones can become a post.
-  const canPost = agentId !== '' && !event
-  const connections = loaded?.agentId === agentId ? loaded.connections : undefined
+  const canPost = agent?.writes_posts === true && !event
+  const connectionId = canPost ? (choice ?? connections?.[0]?.id ?? '') : ''
 
   useEffect(() => {
     if (!canPost) return
     let current = true
-    fetchConnections(agentId).then(
-      (found) => {
-        if (!current) return
-        setLoaded({ agentId, connections: found })
-        setConnectionId(found[0]?.id ?? '')
-      },
+    fetchConnections().then(
+      (found) => current && setConnections(found),
       (reason: Error) => current && setError(reason.message),
     )
     return () => {
       current = false
     }
+    // Another agent also means another try, if loading failed.
   }, [agentId, canPost])
 
   async function run(label: string, action: () => Promise<unknown>, moment?: string) {
@@ -89,7 +86,7 @@ export function EntryForm(props: Props) {
     const notes = String(form.get('notes'))
     const date = String(form.get('date'))
     const moment = fromField(`${date}T${from}`)
-    if (canPost && connectionId) {
+    if (connectionId) {
       void run(
         `${agent?.name} schreibt den Beitrag …`,
         () => planPost(agentId, { connection_id: connectionId, title, notes, scheduled_at: moment }),
@@ -133,7 +130,7 @@ export function EntryForm(props: Props) {
 
   function handleAgent(id: string) {
     setAgentId(id)
-    setConnectionId('')
+    setChoice(undefined)
     setError('')
   }
 
@@ -176,7 +173,7 @@ export function EntryForm(props: Props) {
           <select
             id="entry-account"
             value={connectionId}
-            onChange={(change) => setConnectionId(change.target.value)}
+            onChange={(change) => setChoice(change.target.value)}
           >
             {connections.map(({ id, account_name }) => (
               <option key={id} value={id}>
@@ -275,8 +272,12 @@ export function EntryForm(props: Props) {
           {connectionId
             ? `${agent.name} schreibt einen Entwurf. Online geht er zur gewählten Zeit, aber nur, wenn du ihn vorher freigibst.`
             : `Das ist nur eine Erinnerung für euch, ${agent.name} macht hier nichts von selbst.`}
-          {connections?.length === 0 &&
-            ' Für Beiträge verbinde unter Connections ein Instagram-Konto.'}
+          {!event &&
+            !agent.writes_posts &&
+            ` Soll ${agent.name} Beiträge schreiben, schalte das unter „Anpassen“ ein.`}
+          {canPost &&
+            connections?.length === 0 &&
+            ' Für Beiträge verbinde in den Einstellungen ein Instagram-Konto.'}
         </p>
       )}
       {error && <p role="alert">{error}</p>}

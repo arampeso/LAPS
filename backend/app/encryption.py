@@ -24,7 +24,7 @@ def _cipher() -> Fernet:
         )
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            f"Auf dem Server {problem}, deshalb sind Connections noch nicht nutzbar.",
+            f"Auf dem Server {problem}, deshalb ist Instagram noch nicht nutzbar.",
         ) from None
 
 

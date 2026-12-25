@@ -211,3 +211,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Termine haben jetzt Datum, Anfang und Ende. Geplante Beiträge behalten eine feste Uhrzeit. Jede Firma legt eigene Themen mit Farbe an, direkt beim Eintragen oder über „Themen“ am Kalender. Eigene Termine zeigen die Farbe ihres Themas, ohne Thema sind sie grau. Neu sind die Tabelle `topics` und die Spalten `ends_at` und `topic_id` in `events` (Migration `event_end_and_topics`).
 
 **Warum so:** Der Projektinhaber möchte Zeiträume statt einzelner Uhrzeiten und Termine nach Themen unterscheiden. Ein Beitrag geht in einem Moment online, deshalb hat er kein Ende. Vorgegebene Themen gibt es nicht, weil jede Firma andere braucht. Einträge der KI-Mitarbeiter behalten deren Farbe. Wird ein Thema gelöscht, bleiben seine Termine. Die Migration muss laufen, bevor diese Version online geht. Termine über Mitternacht gehen noch nicht.
+
+## 2026-12-25: feat(instagram): Eine Verbindung pro Firma
+
+**Was:** Instagram wird einmal für die ganze Firma verbunden, unter „Einstellungen“. Jeder KI-Mitarbeiter hat unter „Anpassen“ den Schalter „Darf Beiträge für Instagram schreiben“. Der Tab „Connections“ heißt jetzt „Beiträge“ und zeigt nur noch die Beiträge. Die Migration `company_connections` legt die Spalte `writes_posts` an, übernimmt bestehende Verbindungen und führt doppelte zusammen. `drop_connection_agent` entfernt danach die alte Zuordnung.
+
+**Warum so:** Ein Betrieb hat meist ein Instagram-Konto und soll den Zugangsschlüssel nicht für jeden KI-Mitarbeiter neu einfügen. Mehrere Konten bleiben möglich. Der Schalter ist am Anfang aus, damit nur schreibt, wer es soll. Wer schon eine Verbindung hatte, behält das Recht. Wird ein KI-Mitarbeiter gelöscht, bleibt die Verbindung. Die erste Migration muss vor dieser Version laufen und stört die alte nicht, die zweite erst danach. Offen: Test mit einem echten Konto.

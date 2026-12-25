@@ -18,7 +18,7 @@ EVENT = {
     "agent_id": AGENT_ID,
     "topic_id": None,
 }
-AGENT = {"id": AGENT_ID, "name": "Nova", "role": "", "instructions": ""}
+AGENT = {"id": AGENT_ID, "name": "Nova", "role": "", "instructions": "", "writes_posts": False}
 
 
 def mock_database(

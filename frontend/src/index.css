@@ -550,6 +550,20 @@ h2 {
 
 /* Settings of the agent */
 
+.agent-form .check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.agent-form .check input {
+  width: 20px;
+  min-height: 20px;
+  flex: none;
+  accent-color: currentColor;
+}
+
 .agent-form {
   width: min(100%, 640px);
   display: grid;
