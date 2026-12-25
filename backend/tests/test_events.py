@@ -8,18 +8,24 @@ from app.main import app
 
 client = TestClient(app, headers={"Authorization": "Bearer token-of-mia"})
 AGENT_ID = "525539cd-4b6b-4d5d-a606-20d2f9da09be"
+TOPIC_ID = "6cf0a1d2-3f0b-4f55-9d3e-0c8d4f3f7b11"
 EVENT_ID = "a3343de1-9793-46ba-966c-b089649297d4"
 EVENT = {
     "title": "Neujahrsbeitrag",
     "notes": "",
     "starts_at": "2027-01-01T09:00:00Z",
+    "ends_at": "2027-01-01T10:30:00Z",
     "agent_id": AGENT_ID,
+    "topic_id": None,
 }
 AGENT = {"id": AGENT_ID, "name": "Nova", "role": "", "instructions": ""}
 
 
 def mock_database(
-    monkeypatch: pytest.MonkeyPatch, agent_exists: bool = True, event_exists: bool = True
+    monkeypatch: pytest.MonkeyPatch,
+    agent_exists: bool = True,
+    event_exists: bool = True,
+    topic_exists: bool = True,
 ) -> list[tuple[str, str, dict[str, Any]]]:
     calls: list[tuple[str, str, dict[str, Any]]] = []
 
@@ -29,6 +35,9 @@ def mock_database(
         rows: list[dict[str, Any]] = [{"company_id": "company-of-mia"}]
         if table == "agents":
             rows = [AGENT] if agent_exists else []
+        elif table == "topics":
+            topic = {"id": TOPIC_ID, "name": "Kunden", "color": "#d9480f"}
+            rows = [topic] if topic_exists else []
         elif table == "events":
             rows = [{"id": EVENT_ID, **(kwargs["json"] or EVENT)}] if event_exists else []
         return httpx.Response(200, json=rows, request=httpx.Request(method, url))
@@ -56,22 +65,29 @@ def test_reads_the_events_of_a_period_in_utc(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_updates_and_deletes_an_event(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = mock_database(monkeypatch)
-    own = {**EVENT, "agent_id": None}
+    own = {**EVENT, "agent_id": None, "ends_at": None, "topic_id": TOPIC_ID}
     assert client.put(f"/api/events/{EVENT_ID}", json=own).json() == {"id": EVENT_ID, **own}
     assert client.delete(f"/api/events/{EVENT_ID}").status_code == 204
-    assert [call[0] for call in calls] == ["PATCH", "DELETE"]
-    assert all(call[2]["params"]["id"] == f"eq.{EVENT_ID}" for call in calls)
+    assert [call[0] for call in calls] == ["GET", "PATCH", "DELETE"]
+    assert all(call[2]["params"]["id"] == f"eq.{EVENT_ID}" for call in calls[1:])
 
 
-def test_reports_missing_agents_and_events(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_reports_missing_agents_topics_and_events(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = mock_database(monkeypatch, agent_exists=False)
     assert client.post("/api/events", json=EVENT).status_code == 404
     assert [call[1] for call in calls] == ["agents"]
+    calls = mock_database(monkeypatch, topic_exists=False)
+    own = {**EVENT, "agent_id": None, "topic_id": TOPIC_ID}
+    assert client.post("/api/events", json=own).status_code == 404
+    assert [call[1] for call in calls] == ["topics"]
     mock_database(monkeypatch, event_exists=False)
     assert client.put(f"/api/events/{EVENT_ID}", json=EVENT).status_code == 404
 
 
-@pytest.mark.parametrize("change", [{"title": " "}, {"starts_at": "2027-01-01T09:00:00"}])
+@pytest.mark.parametrize(
+    "change",
+    [{"title": " "}, {"starts_at": "2027-01-01T09:00:00"}, {"ends_at": "2027-01-01T09:00:00Z"}],
+)
 def test_rejects_invalid_events(monkeypatch: pytest.MonkeyPatch, change: dict[str, str]) -> None:
     calls = mock_database(monkeypatch)
     assert client.post("/api/events", json={**EVENT, **change}).status_code == 422

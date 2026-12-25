@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -297,8 +297,13 @@ function tomorrowAt(hour: number) {
 test('adds, changes and deletes an own entry in the calendar', async () => {
   vi.stubGlobal('confirm', () => true)
   let events: object[] = []
+  const topics: object[] = []
   vi.mocked(fetch).mockImplementation(
     respond((path, init) => {
+      if (path === '/api/topics') {
+        if (init?.body) topics.push({ id: 'topic', ...JSON.parse(String(init.body)) })
+        return Response.json(init?.body ? topics[0] : topics)
+      }
       if (!path.startsWith('/api/events')) return undefined
       if (init?.method === 'DELETE') {
         events = []
@@ -312,16 +317,33 @@ test('adds, changes and deletes an own entry in the calendar', async () => {
   renderApp()
   await userEvent.click(await screen.findByRole('button', { name: 'Neuer Eintrag' }))
   await userEvent.type(screen.getByLabelText('Was'), 'Lieferung')
+  await userEvent.selectOptions(screen.getByLabelText('Thema'), 'Neues Thema anlegen …')
+  await userEvent.type(screen.getByLabelText('Name des Themas'), 'Lager')
+  fireEvent.change(screen.getByLabelText('Von'), { target: { value: '10:30' } })
+  // The end moves along, so the entry never ends before it starts.
+  expect(screen.getByLabelText<HTMLInputElement>('Bis').value).toBe('11:30')
+  fireEvent.change(screen.getByLabelText('Bis'), { target: { value: '10:00' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  expect(screen.getByRole('alert').textContent).toBe('Das Ende muss nach dem Anfang liegen.')
+  fireEvent.change(screen.getByLabelText('Bis'), { target: { value: '12:00' } })
   await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
   const start = new Date()
-  start.setHours(9, 0, 0, 0)
+  start.setHours(10, 30, 0, 0)
+  const end = new Date(start)
+  end.setHours(12, 0)
   const entry = await screen.findByRole('button', { name: 'Lieferung öffnen' })
-  expect(sentBody('POST')).toEqual({
+  expect(topics).toEqual([{ id: 'topic', name: 'Lager', color: '#c2410c' }])
+  expect(events[0]).toEqual({
+    id: 'event',
     title: 'Lieferung',
     notes: '',
     starts_at: start.toISOString(),
+    ends_at: end.toISOString(),
     agent_id: null,
+    topic_id: 'topic',
   })
+
+  expect(screen.getByText('10:30–12:00 Lieferung')).toBeTruthy()
 
   await userEvent.click(entry)
   await userEvent.type(screen.getByLabelText('Was'), ' Kabel')
@@ -329,6 +351,32 @@ test('adds, changes and deletes an own entry in the calendar', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Lieferung Kabel öffnen' }))
   await userEvent.click(screen.getByRole('button', { name: 'Löschen' }))
   expect(await screen.findByText('Noch keine Einträge.')).toBeTruthy()
+})
+
+test('adds, changes and deletes a topic', async () => {
+  vi.stubGlobal('confirm', () => true)
+  let topics: object[] = []
+  vi.mocked(fetch).mockImplementation(
+    respond((path, init) => {
+      if (!path.startsWith('/api/topics')) return undefined
+      if (init?.method === 'DELETE') {
+        topics = []
+        return new Response(null, { status: 204 })
+      }
+      if (!init?.body) return Response.json(topics)
+      topics = [{ id: 'topic', ...JSON.parse(String(init.body)) }]
+      return Response.json(topics[0])
+    }),
+  )
+  renderApp()
+  await userEvent.click(await screen.findByRole('button', { name: 'Themen' }))
+  await userEvent.type(screen.getByLabelText('Neues Thema: Name'), 'Kunden')
+  await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }))
+  fireEvent.change(await screen.findByLabelText('Kunden: Farbe'), { target: { value: '#ffffff' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+  expect(topics).toEqual([{ id: 'topic', name: 'Kunden', color: '#ffffff' }])
+  await userEvent.click(screen.getByRole('button', { name: 'Kunden löschen' }))
+  await waitFor(() => expect(screen.queryByLabelText('Kunden: Name')).toBeNull())
 })
 
 test('plans a post and approves it', async () => {
@@ -369,8 +417,10 @@ test('plans a post and approves it', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Neuer Eintrag' }))
   await userEvent.click(screen.getByRole('button', { name: 'Für KI-Mitarbeiter' }))
   await userEvent.type(await screen.findByLabelText('Thema'), 'Winter')
-  const field = `${start.toLocaleDateString('sv-SE')}T15:00`
-  fireEvent.change(screen.getByLabelText('Wann'), { target: { value: field } })
+  const date = start.toLocaleDateString('sv-SE')
+  fireEvent.change(screen.getByLabelText('Datum'), { target: { value: date } })
+  fireEvent.change(screen.getByLabelText('Uhrzeit'), { target: { value: '15:00' } })
+  expect(screen.queryByLabelText('Bis')).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Speichern' }))
   // The dialog moves on to the day of the post.
   const review = await screen.findByRole('button', { name: 'Winter prüfen' })

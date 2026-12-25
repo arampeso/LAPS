@@ -747,6 +747,11 @@ h2 {
   gap: 12px;
 }
 
+/* A long title moves below the time instead of being cut off next to it. */
+.calendar .event-inner {
+  flex-wrap: wrap;
+}
+
 .calendar-head h2 {
   flex: 1 0 auto;
 }
@@ -830,6 +835,55 @@ h2 {
   padding: 4px;
   border-radius: 10px;
   background: var(--side);
+}
+
+.agent-form > .when {
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.when label:first-child {
+  grid-column: 1 / -1;
+}
+
+.topics {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topics [role='alert'] {
+  color: var(--error);
+}
+
+.topic {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.topic input {
+  flex: 1 1 180px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+
+.topic input[type='color'] {
+  flex: none;
+  width: 48px;
+  padding: 4px;
+}
+
+.when label {
+  display: grid;
+  gap: 8px;
 }
 
 .kind button {

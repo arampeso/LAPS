@@ -102,7 +102,7 @@ Die Zugangsschlüssel liegen verschlüsselt in `connections`, Bilder im privaten
 
 ### Kalender und geplante Beiträge
 
-Unter den Kacheln auf **Unternehmen** steht der Kalender, gezeichnet mit [FullCalendar](https://fullcalendar.io/) (kostenlose Pakete, MIT-Lizenz). Eigene Termine und Vormerkungen für KI-Mitarbeiter liegen in `events`, geplante Beiträge in `posts` mit `scheduled_at`.
+Unter den Kacheln auf **Unternehmen** steht der Kalender, gezeichnet mit [FullCalendar](https://fullcalendar.io/) (kostenlose Pakete, MIT-Lizenz). Eigene Termine und Vormerkungen für KI-Mitarbeiter liegen mit Anfang und Ende in `events`, geplante Beiträge in `posts` mit `scheduled_at`. Jede Firma legt eigene Themen mit Farbe an (`topics`), beim Eintragen oder über **Themen**. Ein eigener Termin zeigt die Farbe seines Themas, ohne Thema ist er grau.
 
 Einen geplanten Beitrag schreibt der KI-Mitarbeiter als Entwurf. Ein Mensch fügt ein Bild hinzu und gibt ihn frei, erst dann geht er zur gewählten Zeit online. Lehnt Instagram ab oder ist der Zeitpunkt mehr als eine Stunde vorbei, wird er wieder zum Entwurf und zeigt den Grund an.
 
