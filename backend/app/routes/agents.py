@@ -1,13 +1,12 @@
 """The agents of a company."""
 
-from typing import Annotated, Any, Self
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel
 
 from app.ai.agent import AGENT_COLUMNS, Agent
-from app.ai.providers import Provider
 from app.routes.auth import Token
 from app.routes.fields import text
 from app.social.posts import read_image_paths
@@ -21,14 +20,6 @@ class AgentUpdate(BaseModel):
     name: Annotated[str, text(60, min_length=1)]
     role: Annotated[str, text(100)] = ""
     instructions: Annotated[str, text(4000)] = ""
-    provider: Provider | None = None
-    model: Annotated[str, text(200, min_length=1)] | None = None
-
-    @model_validator(mode="after")
-    def check_model(self) -> Self:
-        if (self.provider is None) != (self.model is None):
-            raise ValueError("Anbieter und Modell gehören zusammen.")
-        return self
 
 
 def find_agent(token: str, agent_id: UUID) -> Agent:

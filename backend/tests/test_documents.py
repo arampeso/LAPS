@@ -21,8 +21,6 @@ AGENT = {
     "name": "Max",
     "role": "",
     "instructions": "",
-    "provider": None,
-    "model": None,
 }
 
 

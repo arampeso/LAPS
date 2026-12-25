@@ -3,17 +3,14 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from cryptography.fernet import Fernet
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from pydantic import SecretStr
 
-from app.ai.providers import Provider, create_model
+from app.ai.model import create_model
 from app.config import settings
-from app.encryption import encrypt
 from app.main import app
 from app.routes.auth import ProfileResponse, me
 from app.social.posts import Connection
@@ -25,8 +22,6 @@ AGENT = {
     "name": "Max",
     "role": "Vertrieb",
     "instructions": "Sprich Kunden mit Sie an.",
-    "provider": None,
-    "model": None,
 }
 MESSAGE = {"role": "user", "content": "Wie viele Urlaubstage gibt es?"}
 QUESTION = {"agent_id": AGENT_ID, "messages": [MESSAGE]}
@@ -153,7 +148,11 @@ def test_accepts_long_answers_in_the_history(monkeypatch: pytest.MonkeyPatch) ->
 
 @pytest.mark.parametrize(
     ("error", "expected"),
-    [(ProviderError(401), "API-Key"), (ProviderError(429), "Limit"), (ValueError("x"), "gerade")],
+    [
+        (ProviderError(401), "eingerichtet"),
+        (ProviderError(429), "ausgelastet"),
+        (ValueError("x"), "gerade"),
+    ],
 )
 def test_explains_provider_errors_without_details(
     monkeypatch: pytest.MonkeyPatch,
@@ -235,30 +234,17 @@ def test_hides_unknown_agents(monkeypatch: pytest.MonkeyPatch) -> None:
     assert model.seen == []
 
 
-def test_reports_missing_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "llm_base_url", "")
+def test_reports_a_missing_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "llm_api_key", SecretStr(""))
     response = client.post("/api/chat", json=QUESTION)
     assert response.status_code == 503
-    assert "Modell" in response.json()["detail"]
+    assert "LLM_API_KEY" in response.json()["detail"]
 
 
-@pytest.mark.parametrize("provider", ["openai", "anthropic", "google", "mistral"])
-def test_creates_the_model_of_the_agent(
-    monkeypatch: pytest.MonkeyPatch, provider: Provider
-) -> None:
-    def new_key() -> None:
-        value = SecretStr(Fernet.generate_key().decode())
-        monkeypatch.setattr(settings, "settings_encryption_key", value)
-
-    new_key()
-    rows = [{"encrypted_api_key": encrypt(SecretStr("secret-key"))}]
-    monkeypatch.setattr("app.ai.providers.query_supabase", lambda *_: rows)
-    model: Any = create_model("token", provider, "test-model")
-    key = model.anthropic_api_key if provider == "anthropic" else model.openai_api_key
-    assert key.get_secret_value() == "secret-key"
-    new_key()
-    with pytest.raises(HTTPException, match="nicht mehr lesbar"):
-        create_model("token", provider, "test-model")
-    rows.clear()
-    with pytest.raises(HTTPException, match="fehlt der API-Key"):
-        create_model("token", provider, "test-model")
+def test_uses_the_central_key_in_the_eu(monkeypatch: pytest.MonkeyPatch) -> None:
+    default = type(settings).model_fields["llm_base_url"].default
+    monkeypatch.setattr(settings, "llm_base_url", default)
+    monkeypatch.setattr(settings, "llm_api_key", SecretStr("secret-key"))
+    model: Any = create_model()
+    assert model.openai_api_key.get_secret_value() == "secret-key"
+    assert model.openai_api_base == "https://api.eu.mistral.ai/v1"

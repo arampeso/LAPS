@@ -21,21 +21,10 @@ export interface ChatMessage {
   content: string
 }
 
-export type Provider = 'openai' | 'anthropic' | 'google' | 'mistral'
-
-export const PROVIDERS: Record<Provider, string> = {
-  openai: 'OpenAI',
-  anthropic: 'Anthropic (Claude)',
-  google: 'Google (Gemini)',
-  mistral: 'Mistral',
-}
-
 export interface AgentDetails {
   name: string
   role: string
   instructions: string
-  provider: Provider | null
-  model: string | null
 }
 
 export interface Agent extends AgentDetails {
@@ -176,23 +165,6 @@ export function updateAgent(id: string, details: AgentDetails): Promise<Agent> {
 
 export function deleteAgent(id: string): Promise<void> {
   return request(`/api/agents/${id}`, 'DELETE')
-}
-
-/** Returns the providers that have a key, never the keys. */
-export function fetchKeys(): Promise<Provider[]> {
-  return request('/api/keys')
-}
-
-export function saveKey(provider: Provider, apiKey: string): Promise<void> {
-  return request(`/api/keys/${provider}`, 'PUT', { api_key: apiKey })
-}
-
-export function deleteKey(provider: Provider): Promise<void> {
-  return request(`/api/keys/${provider}`, 'DELETE')
-}
-
-export function fetchModels(provider: Provider): Promise<string[]> {
-  return request(`/api/keys/${provider}/models`)
 }
 
 /** Without an agent, these are the files of the whole company. */

@@ -1,6 +1,5 @@
 import { Link } from 'react-router'
 import type { CurrentUser } from '../api.ts'
-import { ApiKeys } from '../components/ApiKeys.tsx'
 
 export function SettingsPage({ user }: { user: CurrentUser }) {
   return (
@@ -16,7 +15,10 @@ export function SettingsPage({ user }: { user: CurrentUser }) {
         <dt>E-Mail-Adresse</dt>
         <dd>{user.email}</dd>
       </dl>
-      <ApiKeys />
+      <p>
+        Fragen, Verlauf und passende Textstellen aus euren Dateien gehen zum Beantworten an den
+        KI-Anbieter Mistral.
+      </p>
     </>
   )
 }

@@ -73,7 +73,6 @@ class Services:
             result = [{"id": "file", "company_id": "company"}] if method == "GET" else []
         elif path.endswith("/agents"):
             result = [{"id": AGENT_ID, "name": "Max", "role": "", "instructions": ""}]
-            result[0] |= {"provider": None, "model": None}
         elif path.endswith("/connections"):
             if method in ("POST", "PATCH"):
                 self.saved = kwargs["json"]

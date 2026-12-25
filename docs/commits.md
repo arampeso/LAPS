@@ -187,3 +187,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Die `CLAUDE.md` hat einen neuen Abschnitt „Zusammenarbeit“: Sprache, Nachfragen vor Push und Datenbankänderungen, Prüfungen vor dem Commit, keine Geheimnisse im Repository und Einrichtung auf der Webseite.
 
 **Warum so:** Diese Regeln galten schon, standen aber nirgends. Jetzt gelten sie auch in neuen Sitzungen und für andere, die mit Claude am Projekt arbeiten. Der Rest der Datei stimmt noch und blieb unverändert.
+
+## 2026-12-25: feat(ki): Nur noch Mistral mit zentralem Key
+
+**Was:** Alle KI-Mitarbeiter nutzen Mistral Small 4 über den EU-Zugang von Mistral, mit einem zentralen Key (`LLM_API_KEY`). OpenAI, Anthropic und Google, die API-Keys der Firmen und die Wahl des Modells entfallen. Der Server läuft in Frankfurt. In den Einstellungen steht, dass Fragen und Textstellen an Mistral gehen. Die Migration `drop_api_keys` ist noch nicht ausgeführt.
+
+**Warum so:** Die App soll an mehrere kleine Betriebe verkauft werden, die keinen eigenen Key besorgen sollen. Ein Anbieter bedeutet weniger Verträge beim Datenschutz. Der EU-Zugang kostet 10 % mehr, aber nur dort sichert Mistral die Verarbeitung in der EU zu. Das Modell hat eine feste Version, weil Mistral mit Eingaben in Vorschau-Modelle trainieren darf. Die Migration löscht die alten Keys und darf erst laufen, wenn diese Version online ist. Offen: Test mit einem echten Key, Nutzungsgrenze pro Firma und EU-Zugang für die Wissenssuche.

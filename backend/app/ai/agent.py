@@ -14,7 +14,6 @@ from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, Field, model_validator
 
 from app.ai.embeddings import embed_missing, search
-from app.ai.providers import Provider
 from app.social.posts import Connection, create_draft, read_connections
 from app.supabase import query_supabase
 
@@ -57,8 +56,6 @@ class Agent(BaseModel):
     name: str
     role: str
     instructions: str
-    provider: Provider | None
-    model: str | None
 
 
 AGENT_COLUMNS = ",".join(Agent.model_fields)
@@ -240,18 +237,14 @@ def stream_answer(
             last_id = chunk.id
             yield text
     except Exception as error:
-        # Every provider has its own errors. They can contain parts of the key or the
-        # conversation, so only their kind is logged.
+        # The error can contain parts of the key or the conversation, so only its kind is logged.
         code = getattr(error, "status_code", None)
         logger.warning("Agent failed: %s %s", type(error).__name__, code)
-        if code in (401, 403):
-            message = "Der Anbieter lehnt den API-Key ab. Bitte prüfe ihn in den Einstellungen."
-        elif code == 404:
-            message = "Das gewählte Modell gibt es nicht. Bitte wähle ein anderes."
+        if code in (400, 401, 402, 403, 404):
+            # Trying again does not help, only the operator can change the key or the model.
+            message = "Die KI ist auf dem Server nicht richtig eingerichtet."
         elif code == 429:
-            message = "Das Limit oder Guthaben beim KI-Anbieter ist aufgebraucht."
-        elif code == 400:
-            message = "Das gewählte Modell eignet sich nicht. Bitte wähle ein anderes."
+            message = "Die KI ist gerade ausgelastet. Bitte versuche es später noch einmal."
         else:
             message = "Das KI-Modell antwortet gerade nicht. Bitte versuche es noch einmal."
         raise AgentError(message) from None

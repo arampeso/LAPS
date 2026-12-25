@@ -7,7 +7,7 @@
   - `src/components/`: Bausteine, aus denen die Seiten bestehen
 - `backend/`: Server mit FastAPI
   - `app/routes/`: Schnittstellen unter `/api`, eine Datei pro Thema
-  - `app/ai/`: KI-Mitarbeiter, Anbieter, Embeddings und das Lesen von Dateien
+  - `app/ai/`: KI-Mitarbeiter, Modell, Embeddings und das Lesen von Dateien
   - `app/social/`: Beiträge und die Anbindung an Instagram
 - `supabase/migrations/`: Tabellen und Zugriffsregeln der Datenbank
 - `vercel.json`: Webseite und Server laufen gemeinsam auf Vercel, `/api` geht an den Server
@@ -37,30 +37,33 @@ Die Seite läuft dann unter <http://localhost:5173> und nutzt die Daten aus LAPS
 
 ## KI-Mitarbeiter einrichten
 
-KI-Mitarbeiter legt jede Firma selbst unter **Team** an, neuer Code ist dafür nicht nötig. Jeder hat Name, Aufgabe, Anweisungen, Modell, Chat und eigenes Wissen, gespeichert in der Tabelle `agents`. Nova ist der erste Eintrag. Alle nutzen denselben Agenten in `backend/app/ai/agent.py`, gebaut mit LangChain, das intern LangGraph nutzt. Die Grundregeln stehen dort fest, die Anweisungen einer Firma kommen dazu.
+KI-Mitarbeiter legt jede Firma selbst unter **Team** an, neuer Code ist dafür nicht nötig. Jeder hat Name, Aufgabe, Anweisungen, Chat und eigenes Wissen, gespeichert in der Tabelle `agents`. Nova ist der erste Eintrag. Alle nutzen denselben Agenten in `backend/app/ai/agent.py`, gebaut mit LangChain, das intern LangGraph nutzt. Die Grundregeln stehen dort fest, die Anweisungen einer Firma kommen dazu.
 
 ### Einmalig: Schlüssel für die Verschlüsselung
 
-Der Server verschlüsselt die API-Keys und die Zugangsschlüssel für Instagram mit `SETTINGS_ENCRYPTION_KEY`. Einen neuen Wert erzeugt:
+Der Server verschlüsselt die Zugangsschlüssel für Instagram mit `SETTINGS_ENCRYPTION_KEY`. Einen neuen Wert erzeugt:
 
 ```sh
 cd backend
 uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Auf dem eigenen Rechner steht er in `backend/.env` (`SETTINGS_ENCRYPTION_KEY=...`), online in Vercel im Projekt (nicht beim Team unter **Shared**) unter **Settings > Environment Variables** als **Sensitive** und nur für **Production**. Überall, wo dieselbe Datenbank genutzt wird, muss derselbe Wert stehen. Geht er verloren, müssen die Firmen API-Keys neu eintragen und ihre Konten neu verbinden. Er gehört nie ins Repository.
+Auf dem eigenen Rechner steht er in `backend/.env` (`SETTINGS_ENCRYPTION_KEY=...`), online in Vercel im Projekt (nicht beim Team unter **Shared**) unter **Settings > Environment Variables** als **Sensitive** und nur für **Production**. Überall, wo dieselbe Datenbank genutzt wird, muss derselbe Wert stehen. Geht er verloren, müssen die Firmen ihre Konten neu verbinden. Er gehört nie ins Repository.
 
-### API-Keys einer Firma
+### Modell
 
-Unter **Einstellungen** gibt es pro Anbieter (OpenAI, Anthropic, Google, Mistral) einen API-Key für die ganze Firma. Der Server speichert ihn nur, wenn der Anbieter ihn annimmt. Danach lassen sich Anbieter und Modell bei jedem KI-Mitarbeiter unter **Anpassen** wählen. Beim Anbieter ein Ausgabenlimit setzen, denn die App begrenzt die Zahl der Anfragen pro Benutzer noch nicht.
+Alle KI-Mitarbeiter aller Firmen nutzen Mistral Small 4 über einen zentralen API-Key. Die Firmen müssen nichts einrichten. Das Backend liest dafür:
 
-### Ohne eigenen API-Key, zum Beispiel lokal mit Ollama
+- `LLM_API_KEY`: geheimer Schlüssel von Mistral. Ohne ihn antworten die KI-Mitarbeiter nicht. Es darf derselbe sein wie `EMBEDDING_API_KEY`.
+- `LLM_BASE_URL` und `LLM_MODEL`: nur für ein anderes Modell nötig. Standard ist `mistral-small-2603` über den EU-Zugang `https://api.eu.mistral.ai/v1`. Er kostet 10 % mehr, aber nur dort sichert Mistral die Verarbeitung in der EU zu. Keine Vorschau-Modelle eintragen, denn mit deren Eingaben darf Mistral trainieren.
 
-KI-Mitarbeiter ohne gewähltes Modell nutzen das Modell aus `LLM_BASE_URL`, `LLM_MODEL` und `LLM_API_KEY`, falls diese gesetzt sind. Jeder Anbieter mit OpenAI-kompatibler API passt. Mit Ollama (Standard-Port 11434):
+Der Schlüssel steht wie `SETTINGS_ENCRYPTION_KEY` in `backend/.env` und in Vercel. Bei Mistral das Training ausschalten und ein Ausgabenlimit setzen, denn die App begrenzt die Nutzung pro Firma noch nicht.
+
+Jeder Anbieter mit OpenAI-kompatibler API passt, zum Entwickeln auch Ollama (Standard-Port 11434). Ollama braucht keinen echten Schlüssel, das Feld darf aber nicht leer sein:
 
 ```sh
 cd backend
-LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen3:4b-instruct uv run uvicorn app.main:app --reload
+LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen3:4b-instruct LLM_API_KEY=ollama uv run uvicorn app.main:app --reload
 ```
 
 ### Wissen
@@ -71,7 +74,7 @@ Es lassen sich PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), TXT, MD und
 
 Zu jeder Frage sucht der Server passende Textstellen und gibt sie dem Modell mit. Zusätzlich kann der KI-Mitarbeiter selbst suchen und ganze Dateien lesen. Gesucht wird nach Wörtern (Volltextsuche von PostgreSQL) und nach Bedeutung (Vektoren mit `pgvector`), beide Ergebnisse werden zusammengeführt.
 
-Die Vektoren entstehen beim Hochladen mit einem zentralen Embedding-Modell, unabhängig vom Anbieter der Firma. Das Backend liest dafür:
+Die Vektoren entstehen beim Hochladen mit einem zentralen Embedding-Modell, unabhängig vom Modell im Chat. Das Backend liest dafür:
 
 - `EMBEDDING_API_KEY`: geheimer Schlüssel von Mistral. Ohne ihn wird nur nach Wörtern gesucht.
 - `EMBEDDING_BASE_URL` und `EMBEDDING_MODEL`: nur für einen anderen Anbieter nötig, Standard ist Mistral mit `mistral-embed`. Das Modell muss 1024 Werte liefern, mit Ollama zum Beispiel `bge-m3`.
@@ -126,7 +129,7 @@ Jede Änderung kommt als neue Datei nach `supabase/migrations/` und wird unter d
 
 ## Online stellen
 
-Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen brauchen nur die KI-Mitarbeiter und ihre Connections (`SETTINGS_ENCRYPTION_KEY`).
+Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen brauchen nur die KI-Mitarbeiter (`LLM_API_KEY`, `EMBEDDING_API_KEY`) und ihre Connections (`SETTINGS_ENCRYPTION_KEY`). Der Server läuft in Frankfurt (`regions` in `vercel.json`).
 
 Das Vercel-Projekt muss der Besitzer des Repositorys anlegen, solange es zu einem persönlichen GitHub-Konto gehört. Das Repository ist öffentlich. Würde es wieder privat, veröffentlicht Vercel im Hobby-Tarif nur Commits des Besitzers.
 

@@ -26,7 +26,6 @@ export function TeamPage({ agents, companyName, onDeleted }: Props) {
               <Avatar agent={agent} />
               <strong>{agent.name}</strong>
               <span>{agent.role}</span>
-              <span className="model">{agent.model ?? 'Noch kein Modell gewählt'}</span>
             </Link>
             <DeleteAgent agent={agent} label={<Icon name="delete" />} onDeleted={onDeleted} />
           </li>
