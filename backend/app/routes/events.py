@@ -1,14 +1,15 @@
 """The calendar of a company, with its own entries and those for its agents."""
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Self
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import AwareDatetime, BaseModel
+from pydantic import AwareDatetime, BaseModel, model_validator
 
 from app.routes.agents import find_agent
 from app.routes.auth import Token
 from app.routes.fields import text
+from app.routes.topics import find_topic
 from app.supabase import between, get_profile, query_supabase
 
 router = APIRouter()
@@ -18,7 +19,16 @@ class EventUpdate(BaseModel):
     title: Annotated[str, text(200, min_length=1)]
     notes: Annotated[str, text(4000)] = ""
     starts_at: AwareDatetime
+    # Entries from before the end was added have none.
+    ends_at: AwareDatetime | None = None
     agent_id: UUID | None = None
+    topic_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def check_end(self) -> Self:
+        if self.ends_at and self.ends_at <= self.starts_at:
+            raise ValueError("The end must be after the start.")
+        return self
 
 
 class Event(EventUpdate):
@@ -31,6 +41,8 @@ EVENT_COLUMNS = ",".join(Event.model_fields)
 def check_values(token: str, event: EventUpdate) -> dict[str, Any]:
     if event.agent_id:
         find_agent(token, event.agent_id)
+    if event.topic_id:
+        find_topic(token, event.topic_id)
     return event.model_dump(mode="json")
 
 

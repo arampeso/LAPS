@@ -11,10 +11,13 @@ import {
   type CalendarEvent,
   fetchEvents,
   fetchPlannedPosts,
+  fetchTopics,
   type Post,
+  type Topic,
 } from '../api.ts'
-import { agentColor } from '../color.ts'
+import { agentColor, textColor } from '../color.ts'
 import { DayDialog } from './DayDialog.tsx'
+import { TopicsDialog } from './TopicsDialog.tsx'
 
 const PLUGINS = [dayGridPlugin, interactionPlugin, classicTheme]
 
@@ -23,6 +26,8 @@ export function Calendar({ agents }: { agents: Agent[] }) {
   const [range, setRange] = useState<{ start: Date; end: Date }>()
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [posts, setPosts] = useState<Post[]>([])
+  const [topics, setTopics] = useState<Topic[]>([])
+  const [showsTopics, setShowsTopics] = useState(false)
   const [error, setError] = useState('')
   const lastRequest = useRef(0)
   const [day, setDay] = useState<{ date: Date; adding: boolean }>()
@@ -33,12 +38,14 @@ export function Calendar({ agents }: { agents: Agent[] }) {
     await Promise.all([
       fetchEvents(range.start, range.end),
       fetchPlannedPosts(range.start, range.end),
+      fetchTopics(),
     ]).then(
-      ([loadedEvents, loadedPosts]) => {
+      ([loadedEvents, loadedPosts, loadedTopics]) => {
         // A late answer for another month must not replace the current one.
         if (request !== lastRequest.current) return
         setEvents(loadedEvents)
         setPosts(loadedPosts)
+        setTopics(loadedTopics)
         setError('')
       },
       (reason: Error) => setError(reason.message),
@@ -49,10 +56,12 @@ export function Calendar({ agents }: { agents: Agent[] }) {
     void load()
   }, [load])
 
-  function lookOf(agentId: string | null) {
+  function lookOf(agentId: string | null, topicId: string | null = null) {
     const agent = agents.find(({ id }) => id === agentId)
-    return agent
-      ? { className: agentColor(agent), contrastColor: 'var(--on-accent)' }
+    if (agent) return { className: agentColor(agent), contrastColor: 'var(--on-accent)' }
+    const topic = topics.find(({ id }) => id === topicId)
+    return topic
+      ? { color: topic.color, contrastColor: textColor(topic.color) }
       : { className: 'own', contrastColor: 'var(--ink)' }
   }
 
@@ -62,7 +71,8 @@ export function Calendar({ agents }: { agents: Agent[] }) {
       id: event.id,
       title: event.title,
       start: event.starts_at,
-      ...lookOf(event.agent_id),
+      end: event.ends_at ?? undefined,
+      ...lookOf(event.agent_id, event.topic_id),
     })),
     ...posts.map((post) => ({
       id: post.id,
@@ -93,6 +103,9 @@ export function Calendar({ agents }: { agents: Agent[] }) {
         >
           ›
         </button>
+        <button className="button quiet" onClick={() => setShowsTopics(true)}>
+          Themen
+        </button>
         <button className="button" onClick={() => setDay({ date: new Date(), adding: true })}>
           Neuer Eintrag
         </button>
@@ -102,6 +115,12 @@ export function Calendar({ agents }: { agents: Agent[] }) {
           <i className="own" />
           Eigene Termine
         </li>
+        {topics.map((topic) => (
+          <li key={topic.id}>
+            <i style={{ background: topic.color }} />
+            {topic.name}
+          </li>
+        ))}
         {agents.map((agent) => (
           <li key={agent.id}>
             <i className={agentColor(agent)} />
@@ -119,8 +138,9 @@ export function Calendar({ agents }: { agents: Agent[] }) {
         height="auto"
         fixedWeekCount={false}
         eventDisplay="block"
+        displayEventEnd
+        eventInnerClass="event-inner"
         eventTimeFormat={{ hour: '2-digit', minute: '2-digit' }}
-        displayEventEnd={false}
         dayMaxEvents={3}
         moreLinkClick={({ date }) => showDay(date)}
         // The days are links, so the keyboard reaches them as well.
@@ -134,6 +154,7 @@ export function Calendar({ agents }: { agents: Agent[] }) {
       {day && (
         <DayDialog
           agents={agents}
+          topics={topics}
           date={day.date}
           adding={day.adding}
           events={events}
@@ -145,6 +166,9 @@ export function Calendar({ agents }: { agents: Agent[] }) {
             showDay(date)
           }}
         />
+      )}
+      {showsTopics && (
+        <TopicsDialog topics={topics} onClose={() => setShowsTopics(false)} onChanged={load} />
       )}
     </section>
   )

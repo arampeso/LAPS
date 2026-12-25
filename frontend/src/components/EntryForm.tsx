@@ -4,29 +4,48 @@ import {
   type CalendarEvent,
   type Connection,
   createEvent,
+  createTopic,
   deleteEvent,
   fetchConnections,
   planPost,
+  type Topic,
   updateEvent,
 } from '../api.ts'
+import { nextTopicColor } from '../color.ts'
 import { fromField, toField } from '../dates.ts'
+
+/** The time an hour later, but on the same day. */
+function hourAfter(time: string): string {
+  const [hour, minute] = time.split(':')
+  return hour === '23' ? '23:59' : `${String(Number(hour) + 1).padStart(2, '0')}:${minute}`
+}
 
 interface Props {
   agents: Agent[]
+  topics: Topic[]
   event?: CalendarEvent
   /** When a new entry starts, unless the user changes it. */
   start: Date
   /** Gets the moment of the entry, or nothing after it was deleted. */
   onSaved: (moment?: string) => Promise<void>
+  onTopicAdded: () => Promise<void>
   onCancel: () => void
 }
 
-export function EntryForm({ agents, event, start, onSaved, onCancel }: Props) {
+export function EntryForm(props: Props) {
+  const { agents, topics, event, start, onSaved, onTopicAdded, onCancel } = props
   // Empty for an entry of the company itself.
   const [agentId, setAgentId] = useState(event?.agent_id ?? '')
+  /** The id of a topic, "new", or empty. */
+  const [topicId, setTopicId] = useState(event?.topic_id ?? '')
   // Remembers the agent, so a late answer never shows up under another one.
   const [loaded, setLoaded] = useState<{ agentId: string; connections: Connection[] }>()
   const [connectionId, setConnectionId] = useState('')
+  const [day, startTime] = toField(event?.starts_at ?? start).split('T')
+  const [from, setFrom] = useState(startTime)
+  const [to, setTo] = useState(
+    event ? (event.ends_at ? toField(event.ends_at).split('T')[1] : '') : hourAfter(startTime),
+  )
   const [error, setError] = useState('')
   const [pending, setPending] = useState('')
 
@@ -68,7 +87,8 @@ export function EntryForm({ agents, event, start, onSaved, onCancel }: Props) {
     const form = new FormData(submission.currentTarget)
     const title = String(form.get('title'))
     const notes = String(form.get('notes'))
-    const moment = fromField(String(form.get('moment')))
+    const date = String(form.get('date'))
+    const moment = fromField(`${date}T${from}`)
     if (canPost && connectionId) {
       void run(
         `${agent?.name} schreibt den Beitrag …`,
@@ -77,12 +97,38 @@ export function EntryForm({ agents, event, start, onSaved, onCancel }: Props) {
       )
       return
     }
-    const details = { title, notes, starts_at: moment, agent_id: agentId || null }
-    void run(
-      'Wird gespeichert …',
-      () => (event ? updateEvent(event.id, details) : createEvent(details)),
-      moment,
-    )
+    if (to && to <= from) {
+      setError('Das Ende muss nach dem Anfang liegen.')
+      return
+    }
+    const details = {
+      title,
+      notes,
+      starts_at: moment,
+      ends_at: to ? fromField(`${date}T${to}`) : null,
+      agent_id: agentId || null,
+      // The entries of an agent have the color of the agent.
+      topic_id: agentId ? null : topicId || null,
+    }
+    async function save() {
+      if (details.topic_id === 'new') {
+        const topic = await createTopic({
+          name: String(form.get('topic')),
+          color: String(form.get('color')),
+        })
+        details.topic_id = topic.id
+        // If saving the entry fails, the next try must not add the topic again.
+        await onTopicAdded()
+        setTopicId(topic.id)
+      }
+      await (event ? updateEvent(event.id, details) : createEvent(details))
+    }
+    void run('Wird gespeichert …', save, moment)
+  }
+
+  function handleFrom(time: string) {
+    setFrom(time)
+    if (time && to && to <= time) setTo(hourAfter(time))
   }
 
   function handleAgent(id: string) {
@@ -151,15 +197,68 @@ export function EntryForm({ agents, event, start, onSaved, onCancel }: Props) {
           defaultValue={event?.title}
         />
       </div>
-      <div>
-        <label htmlFor="entry-moment">Wann</label>
-        <input
-          id="entry-moment"
-          name="moment"
-          type="datetime-local"
-          required
-          defaultValue={toField(event?.starts_at ?? start)}
-        />
+      {agentId === '' && (
+        <div>
+          <label htmlFor="entry-topic">Thema</label>
+          <select
+            id="entry-topic"
+            value={topicId}
+            onChange={(change) => setTopicId(change.target.value)}
+          >
+            <option value="">Ohne Thema</option>
+            {topics.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+            <option value="new">Neues Thema anlegen …</option>
+          </select>
+          {topicId === 'new' && (
+            <div className="topic">
+              <input
+                type="color"
+                name="color"
+                aria-label="Farbe des Themas"
+                defaultValue={nextTopicColor(topics)}
+              />
+              <input
+                name="topic"
+                aria-label="Name des Themas"
+                placeholder="Name, zum Beispiel Kunden"
+                required
+                maxLength={60}
+              />
+            </div>
+          )}
+        </div>
+      )}
+      <div className="when">
+        <label>
+          Datum
+          <input name="date" type="date" required defaultValue={day} />
+        </label>
+        <label>
+          {connectionId ? 'Uhrzeit' : 'Von'}
+          <input
+            type="time"
+            required
+            value={from}
+            onChange={(change) => handleFrom(change.target.value)}
+          />
+        </label>
+        {/* A post goes online at one moment, so it has no end. */}
+        {!connectionId && (
+          <label>
+            Bis
+            <input
+              type="time"
+              // Older entries may stay without an end.
+              required={event?.ends_at !== null}
+              value={to}
+              onChange={(change) => setTo(change.target.value)}
+            />
+          </label>
+        )}
       </div>
       <div>
         <label htmlFor="entry-notes">{connectionId ? 'Was soll drinstehen?' : 'Notizen'}</label>

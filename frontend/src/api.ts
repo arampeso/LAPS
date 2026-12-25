@@ -63,8 +63,21 @@ export interface EventDetails {
   notes: string
   /** With a time zone, so it is the same moment everywhere. */
   starts_at: string
+  /** Missing for entries from before the end was added. */
+  ends_at: string | null
   /** Without an agent, the entry belongs to the company itself. */
   agent_id: string | null
+  topic_id: string | null
+}
+
+export interface TopicDetails {
+  name: string
+  /** As in a color field, for example "#d9480f". */
+  color: string
+}
+
+export interface Topic extends TopicDetails {
+  id: string
 }
 
 export interface CalendarEvent extends EventDetails {
@@ -289,6 +302,22 @@ export function updateEvent(id: string, details: EventDetails): Promise<Calendar
 
 export function deleteEvent(id: string): Promise<void> {
   return request(`/api/events/${id}`, 'DELETE')
+}
+
+export function fetchTopics(): Promise<Topic[]> {
+  return request('/api/topics')
+}
+
+export function createTopic(details: TopicDetails): Promise<Topic> {
+  return request('/api/topics', 'POST', details)
+}
+
+export function updateTopic(id: string, details: TopicDetails): Promise<Topic> {
+  return request(`/api/topics/${id}`, 'PUT', details)
+}
+
+export function deleteTopic(id: string): Promise<void> {
+  return request(`/api/topics/${id}`, 'DELETE')
 }
 
 /** Calls onAnswer with the whole answer so far whenever a new piece arrives. */

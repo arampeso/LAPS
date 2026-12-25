@@ -205,3 +205,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Der Kalender arbeitet jetzt mit dem zentralen Mistral-Modell. Geplante Beiträge schreibt dasselbe Modell wie der Chat, die Fehlermeldungen sind gleich.
 
 **Warum so:** Während der Kalender entstand, kam auf `main` die Umstellung auf Mistral dazu. Beide änderten dieselben Stellen, deshalb wurden sie vor dem Veröffentlichen zusammengeführt und neu geprüft. Die Migration `drop_api_keys` bleibt weiter offen.
+
+## 2026-12-25: feat(kalender): Termine mit „von – bis“ und eigenen Themen
+
+**Was:** Termine haben jetzt Datum, Anfang und Ende. Geplante Beiträge behalten eine feste Uhrzeit. Jede Firma legt eigene Themen mit Farbe an, direkt beim Eintragen oder über „Themen“ am Kalender. Eigene Termine zeigen die Farbe ihres Themas, ohne Thema sind sie grau. Neu sind die Tabelle `topics` und die Spalten `ends_at` und `topic_id` in `events` (Migration `event_end_and_topics`).
+
+**Warum so:** Der Projektinhaber möchte Zeiträume statt einzelner Uhrzeiten und Termine nach Themen unterscheiden. Ein Beitrag geht in einem Moment online, deshalb hat er kein Ende. Vorgegebene Themen gibt es nicht, weil jede Firma andere braucht. Einträge der KI-Mitarbeiter behalten deren Farbe. Wird ein Thema gelöscht, bleiben seine Termine. Die Migration muss laufen, bevor diese Version online geht. Termine über Mitternacht gehen noch nicht.

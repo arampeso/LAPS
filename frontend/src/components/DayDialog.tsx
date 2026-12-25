@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Agent, CalendarEvent, Post } from '../api.ts'
+import type { Agent, CalendarEvent, Post, Topic } from '../api.ts'
 import { Avatar } from './Avatar.tsx'
 import { EntryForm } from './EntryForm.tsx'
 import { PostCard } from './PostCard.tsx'
@@ -15,6 +15,7 @@ const POST_STATES = {
 
 interface Props {
   agents: Agent[]
+  topics: Topic[]
   date: Date
   /** Opens the form for a new entry right away. */
   adding: boolean
@@ -26,7 +27,7 @@ interface Props {
 }
 
 export function DayDialog(props: Props) {
-  const { agents, date, adding, events, posts, onClose, onChanged, onShowDay } = props
+  const { agents, topics, date, adding, events, posts, onClose, onChanged, onShowDay } = props
   const dialog = useRef<HTMLDialogElement>(null)
   /** The id of an entry, "new", or empty for the list of the day. */
   const [open, setOpen] = useState(adding ? 'new' : '')
@@ -41,7 +42,9 @@ export function DayDialog(props: Props) {
       id: event.id,
       title: event.title,
       moment: event.starts_at,
+      end: event.ends_at,
       agentId: event.agent_id,
+      topic: topics.find((topic) => topic.id === event.topic_id),
       state: event.agent_id ? 'Vorgemerkt' : 'Eigener Termin',
       needsApproval: false,
     })),
@@ -49,7 +52,9 @@ export function DayDialog(props: Props) {
       id: post.id,
       title: post.title,
       moment: post.scheduled_at!,
+      end: null,
       agentId: post.agent_id as string | null,
+      topic: undefined,
       state: `Instagram · ${POST_STATES[post.status]}`,
       needsApproval: post.status === 'draft',
     })),
@@ -74,9 +79,11 @@ export function DayDialog(props: Props) {
         <EntryForm
           key={open}
           agents={agents}
+          topics={topics}
           event={event}
           start={start}
           onSaved={handleSaved}
+          onTopicAdded={onChanged}
           onCancel={() => setOpen('')}
         />
       ) : post ? (
@@ -97,16 +104,21 @@ export function DayDialog(props: Props) {
           <h2>{DAY.format(date)}</h2>
           {entries.length === 0 && <p>Noch keine Einträge.</p>}
           <ul className="entries" aria-label="Einträge">
-            {entries.map(({ id, title, moment, agentId, state, needsApproval }) => {
+            {entries.map(({ id, title, moment, end, agentId, topic, state, needsApproval }) => {
               const agent = agents.find((candidate) => candidate.id === agentId)
               return (
                 <li key={id}>
-                  {agent ? <Avatar agent={agent} /> : <span className="avatar own" />}
+                  {agent ? (
+                    <Avatar agent={agent} />
+                  ) : (
+                    <span className="avatar own" style={{ background: topic?.color }} />
+                  )}
                   <div>
                     <strong>
-                      {TIME.format(new Date(moment))} {title}
+                      {TIME.format(new Date(moment))}
+                      {end && `–${TIME.format(new Date(end))}`} {title}
                     </strong>
-                    <span>{agent ? `${agent.name} · ${state}` : state}</span>
+                    <span>{agent ? `${agent.name} · ${state}` : (topic?.name ?? state)}</span>
                   </div>
                   <button
                     className={needsApproval ? 'button' : 'button quiet'}
