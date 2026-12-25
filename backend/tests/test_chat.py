@@ -9,6 +9,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, Tool
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from pydantic import SecretStr
 
+from app.ai.agent import Agent, AgentError, write_post
 from app.ai.model import create_model
 from app.config import settings
 from app.main import app
@@ -239,6 +240,19 @@ def test_reports_a_missing_key(monkeypatch: pytest.MonkeyPatch) -> None:
     response = client.post("/api/chat", json=QUESTION)
     assert response.status_code == 503
     assert "LLM_API_KEY" in response.json()["detail"]
+
+
+def test_writes_only_the_text_of_a_post(monkeypatch: pytest.MonkeyPatch) -> None:
+    call = {"name": "search_files", "args": {"query": "Winter"}, "id": "1"}
+    model = FakeModel(
+        answers=[AIMessage("Ich suche.", tool_calls=[call]), AIMessage(" Es schneit! ")], seen=[]
+    )
+    agent = Agent.model_validate(AGENT)
+    assert write_post(model, "token-of-mia", agent, "Winterangebot", "10 %") == "Es schneit!"
+    assert "Winterangebot" in str(model.seen[0][-1].content)
+    failing = FakeModel(answers=[ProviderError(429)], seen=[])
+    with pytest.raises(AgentError, match="ausgelastet"):
+        write_post(failing, "token-of-mia", agent, "Winterangebot", "")
 
 
 def test_uses_the_central_key_in_the_eu(monkeypatch: pytest.MonkeyPatch) -> None:

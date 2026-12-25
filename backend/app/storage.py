@@ -7,6 +7,7 @@ import httpx
 from fastapi import HTTPException, status
 
 from app.config import settings
+from app.supabase import auth_headers
 
 Bucket = Literal["post-images", "documents"]
 
@@ -14,11 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 def _request(token: str, method: str, path: str, **kwargs: Any) -> Any:
-    headers = {
-        "apikey": settings.supabase_publishable_key,
-        "Authorization": f"Bearer {token}",
-        **kwargs.pop("headers", {}),
-    }
+    headers = {**auth_headers(token), **kwargs.pop("headers", {})}
     try:
         response = httpx.request(
             method,

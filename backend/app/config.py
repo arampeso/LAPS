@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     supabase_url: str = "https://tccrqppmonwwhpsqnwcd.supabase.co"
     supabase_publishable_key: str = "sb_publishable_DKuNunpsmE22F6g_UoxHnA_4bN86iOX"
 
+    # Only for posts that go online by themselves, because nobody is logged in then. It bypasses
+    # row level security, so it is never used for the request of a user.
+    supabase_secret_key: SecretStr = SecretStr("")
+
     # Encrypts the access tokens of connected accounts.
     settings_encryption_key: SecretStr = SecretStr("")
 

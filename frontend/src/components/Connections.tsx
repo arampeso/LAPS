@@ -108,19 +108,9 @@ export function Connections({ agent }: { agent: Agent }) {
             </p>
           )}
           <ul className="posts" aria-label="Beiträge">
-            {posts.map((post) => {
-              const connection = connections.find(({ id }) => id === post.connection_id)
-              return (
-                connection && (
-                  <PostCard
-                    key={post.id}
-                    post={post}
-                    accountName={connection.account_name}
-                    onChanged={load}
-                  />
-                )
-              )
-            })}
+            {posts.map((post) => (
+              <PostCard key={post.id} post={post} onChanged={load} />
+            ))}
           </ul>
         </section>
       )}

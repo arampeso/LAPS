@@ -1,9 +1,17 @@
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 from fastapi import HTTPException, status
 
 from app.config import settings
+
+
+def auth_headers(token: str) -> dict[str, str]:
+    if token == settings.supabase_secret_key.get_secret_value():
+        # Supabase accepts its secret key only in this header.
+        return {"apikey": token}
+    return {"apikey": settings.supabase_publishable_key, "Authorization": f"Bearer {token}"}
 
 
 def query_supabase(
@@ -18,8 +26,7 @@ def query_supabase(
             params=params,
             json=json,
             headers={
-                "apikey": settings.supabase_publishable_key,
-                "Authorization": f"Bearer {token}",
+                **auth_headers(token),
                 # An insert replaces the existing row only if on_conflict is set as well.
                 "Prefer": "return=representation"
                 + (",resolution=merge-duplicates" if "on_conflict" in params else ""),
@@ -37,6 +44,12 @@ def query_supabase(
         ) from error
     rows: list[dict[str, Any]] = response.json()
     return rows
+
+
+def between(column: str, start: datetime, end: datetime) -> str:
+    """The value of the filter "and" for everything from start until right before end."""
+    first, last = start.astimezone(UTC).isoformat(), end.astimezone(UTC).isoformat()
+    return f"({column}.gte.{first},{column}.lt.{last})"
 
 
 def get_profile(token: str, columns: str) -> dict[str, Any]:

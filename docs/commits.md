@@ -193,3 +193,15 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Alle KI-Mitarbeiter nutzen Mistral Small 4 über den EU-Zugang von Mistral, mit einem zentralen Key (`LLM_API_KEY`). OpenAI, Anthropic und Google, die API-Keys der Firmen und die Wahl des Modells entfallen. Der Server läuft in Frankfurt. In den Einstellungen steht, dass Fragen und Textstellen an Mistral gehen. Die Migration `drop_api_keys` ist noch nicht ausgeführt.
 
 **Warum so:** Die App soll an mehrere kleine Betriebe verkauft werden, die keinen eigenen Key besorgen sollen. Ein Anbieter bedeutet weniger Verträge beim Datenschutz. Der EU-Zugang kostet 10 % mehr, aber nur dort sichert Mistral die Verarbeitung in der EU zu. Das Modell hat eine feste Version, weil Mistral mit Eingaben in Vorschau-Modelle trainieren darf. Die Migration löscht die alten Keys und darf erst laufen, wenn diese Version online ist. Offen: Test mit einem echten Key, Nutzungsgrenze pro Firma und EU-Zugang für die Wissenssuche.
+
+## 2026-12-25: feat(kalender): Kalender und geplante Beiträge auf „Unternehmen“
+
+**Was:** „Team“ heißt jetzt „Unternehmen“ und zeigt unter den Kacheln einen Monatskalender mit eigenen Terminen und Einträgen für KI-Mitarbeiter, jeder in seiner Farbe. Für einen KI-Mitarbeiter mit Instagram-Konto lässt sich dort ein Beitrag planen: Er schreibt den Entwurf, ein Mensch fügt ein Bild hinzu und gibt frei, dann geht der Beitrag zur gewählten Zeit von selbst online. Die Firmendaten stehen jetzt in den Einstellungen. Neu sind die Tabelle `events`, die Spalten `title` und `scheduled_at` in `posts`, die Aufgabe `publish-due-posts` und die Umgebungsvariable `SUPABASE_SECRET_KEY`.
+
+**Warum so:** Der Projektinhaber möchte Termine der Firma und Aufgaben der KI-Mitarbeiter an einer Stelle sehen und Beiträge nur nach Freigabe automatisch veröffentlichen. Die Anzeige übernimmt FullCalendar, weil es kostenlos, gepflegt und für verkaufte Produkte erlaubt ist. Den Takt gibt Supabase vor, da Vercel im Hobby-Tarif nur einmal am Tag etwas starten kann. Der Aufruf braucht kein Geheimnis, denn er veröffentlicht nur, was ohnehin freigegeben und fällig ist, und jeden Beitrag nur einmal. Verpasste oder abgelehnte Beiträge werden wieder zum Entwurf, damit nichts verspätet oder doppelt erscheint. Getestet wurde mit nachgebautem Instagram. Offen: Test mit echtem Konto, Wiederholungen und Einträge per Chat.
+
+## 2026-12-25: chore(projekt): main in den Kalender-Branch übernehmen
+
+**Was:** Der Kalender arbeitet jetzt mit dem zentralen Mistral-Modell. Geplante Beiträge schreibt dasselbe Modell wie der Chat, die Fehlermeldungen sind gleich.
+
+**Warum so:** Während der Kalender entstand, kam auf `main` die Umstellung auf Mistral dazu. Beide änderten dieselben Stellen, deshalb wurden sie vor dem Veröffentlichen zusammengeführt und neu geprüft. Die Migration `drop_api_keys` bleibt weiter offen.

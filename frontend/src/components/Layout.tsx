@@ -29,8 +29,8 @@ export function Layout({ agents, user, onLogout }: Props) {
       <div className="sidebar">
         <nav aria-label="Hauptnavigation">
           <NavLink to="/" end>
-            <Icon name="team" />
-            Team
+            <Icon name="company" />
+            Unternehmen
           </NavLink>
           {agents.length > 0 && (
             <div className="agent-links">
@@ -42,10 +42,6 @@ export function Layout({ agents, user, onLogout }: Props) {
               ))}
             </div>
           )}
-          <NavLink to="/unternehmen">
-            <Icon name="company" />
-            Unternehmen
-          </NavLink>
           <NavLink to="/wissen">
             <Icon name="knowledge" />
             Wissen

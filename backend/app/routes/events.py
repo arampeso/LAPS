@@ -1,0 +1,76 @@
+"""The calendar of a company, with its own entries and those for its agents."""
+
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, status
+from pydantic import AwareDatetime, BaseModel
+
+from app.routes.agents import find_agent
+from app.routes.auth import Token
+from app.routes.fields import text
+from app.supabase import between, get_profile, query_supabase
+
+router = APIRouter()
+
+
+class EventUpdate(BaseModel):
+    title: Annotated[str, text(200, min_length=1)]
+    notes: Annotated[str, text(4000)] = ""
+    starts_at: AwareDatetime
+    agent_id: UUID | None = None
+
+
+class Event(EventUpdate):
+    id: UUID
+
+
+EVENT_COLUMNS = ",".join(Event.model_fields)
+
+
+def check_values(token: str, event: EventUpdate) -> dict[str, Any]:
+    if event.agent_id:
+        find_agent(token, event.agent_id)
+    return event.model_dump(mode="json")
+
+
+@router.get("/api/events")
+def read_events(start: AwareDatetime, end: AwareDatetime, token: Token) -> list[Event]:
+    rows = query_supabase(
+        token,
+        "GET",
+        "events",
+        {
+            "select": EVENT_COLUMNS,
+            "and": between("starts_at", start, end),
+            "order": "starts_at,title",
+        },
+    )
+    return [Event.model_validate(row) for row in rows]
+
+
+@router.post("/api/events", status_code=status.HTTP_201_CREATED)
+def create_event(event: EventUpdate, token: Token) -> Event:
+    values = check_values(token, event)
+    values["company_id"] = get_profile(token, "company_id")["company_id"]
+    rows = query_supabase(token, "POST", "events", {"select": EVENT_COLUMNS}, values)
+    return Event.model_validate(rows[0])
+
+
+@router.put("/api/events/{event_id}")
+def update_event(event_id: UUID, event: EventUpdate, token: Token) -> Event:
+    rows = query_supabase(
+        token,
+        "PATCH",
+        "events",
+        {"id": f"eq.{event_id}", "select": EVENT_COLUMNS},
+        check_values(token, event),
+    )
+    if not rows:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Diesen Eintrag gibt es nicht mehr.")
+    return Event.model_validate(rows[0])
+
+
+@router.delete("/api/events/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_event(event_id: UUID, token: Token) -> None:
+    query_supabase(token, "DELETE", "events", {"id": f"eq.{event_id}", "select": "id"})

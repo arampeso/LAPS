@@ -1,17 +1,29 @@
 """The posts an agent has written."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, UploadFile, status
-from pydantic import BaseModel
+from pydantic import AwareDatetime, BaseModel
 
+from app.ai.agent import AgentError, write_post
+from app.ai.model import create_model
+from app.config import settings
+from app.routes.agents import find_agent
 from app.routes.auth import Token
 from app.routes.fields import text
-from app.social.posts import IMAGE_LINK_SECONDS, MAX_TEXT_LENGTH, publish_post, read_image_paths
+from app.social.posts import (
+    IMAGE_LINK_SECONDS,
+    MAX_TEXT_LENGTH,
+    create_draft,
+    publish_due_posts,
+    publish_post,
+    read_connections,
+    read_image_paths,
+)
 from app.storage import delete_files, save_file, sign_files
-from app.supabase import query_supabase
+from app.supabase import between, query_supabase
 
 # For whole requests, this is almost the limit of Vercel.
 MAX_IMAGE_SIZE = 4 * 1024 * 1024
@@ -22,29 +34,61 @@ router = APIRouter()
 
 class PostResponse(BaseModel):
     id: UUID
-    connection_id: UUID
+    agent_id: UUID
+    account_name: str
+    title: str
     text: str
-    status: Literal["draft", "publishing", "published"]
+    status: Literal["draft", "approved", "publishing", "published"]
+    scheduled_at: datetime | None
     error: str | None
     link: str | None
     created_at: datetime
     image_url: str | None
 
 
-POST_COLUMNS = "id,connection_id,text,status,error,link,created_at,image_path"
+POST_COLUMNS = (
+    "id,agent_id,title,text,status,scheduled_at,error,link,created_at,image_path,"
+    "connections(account_name)"
+)
 
 
 class PostUpdate(BaseModel):
     text: Annotated[str, text(MAX_TEXT_LENGTH, min_length=1)]
+    scheduled_at: AwareDatetime | None = None
+
+
+class Approval(PostUpdate):
+    scheduled_at: AwareDatetime
+
+
+class PlannedPost(BaseModel):
+    connection_id: UUID
+    title: Annotated[str, text(200, min_length=1)]
+    notes: Annotated[str, text(4000)] = ""
+    scheduled_at: AwareDatetime
+
+
+def check_future(moment: datetime) -> None:
+    if moment <= datetime.now(UTC):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Wähle einen Zeitpunkt in der Zukunft."
+        )
 
 
 def with_images(token: str, rows: list[dict[str, Any]]) -> list[PostResponse]:
     paths = [row["image_path"] for row in rows if row["image_path"]]
     links = sign_files(token, "post-images", paths, IMAGE_LINK_SECONDS)
-    return [PostResponse(**{**row, "image_url": links.get(row["image_path"])}) for row in rows]
+    return [
+        PostResponse(
+            **row,
+            account_name=row["connections"]["account_name"],
+            image_url=links.get(row["image_path"]),
+        )
+        for row in rows
+    ]
 
 
-def update_draft(token: str, post_id: UUID, values: dict[str, str]) -> PostResponse:
+def update_draft(token: str, post_id: UUID, values: dict[str, Any]) -> PostResponse:
     rows = query_supabase(
         token,
         "PATCH",
@@ -73,9 +117,48 @@ def read_posts(agent_id: UUID, token: Token) -> list[PostResponse]:
     return with_images(token, rows)
 
 
+@router.get("/api/posts")
+def read_planned(start: AwareDatetime, end: AwareDatetime, token: Token) -> list[PostResponse]:
+    rows = query_supabase(
+        token,
+        "GET",
+        "posts",
+        {
+            "select": POST_COLUMNS,
+            "and": between("scheduled_at", start, end),
+            "order": "scheduled_at",
+        },
+    )
+    return with_images(token, rows)
+
+
+@router.post("/api/agents/{agent_id}/posts", status_code=status.HTTP_204_NO_CONTENT)
+def plan_post(agent_id: UUID, post: PlannedPost, token: Token) -> None:
+    """The agent writes a draft. It only goes online once a person has approved it."""
+    check_future(post.scheduled_at)
+    agent = find_agent(token, agent_id)
+    accounts = {account.id: account for account in read_connections(token, agent_id)}
+    if post.connection_id not in accounts:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Diese Verbindung gibt es nicht mehr.")
+    model = create_model()
+    try:
+        written = write_post(model, token, agent, post.title, post.notes)
+    except AgentError as error:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(error)) from error
+    account = accounts[post.connection_id]
+    create_draft(token, agent_id, account, written, post.title, post.scheduled_at)
+
+
+@router.post("/api/posts/publish-due", status_code=status.HTTP_204_NO_CONTENT)
+def publish_due() -> None:
+    """Called by the database every minute. Safe without a login: it takes no input, tells nothing
+    and only publishes what is approved and due, each post once."""
+    publish_due_posts()
+
+
 @router.put("/api/posts/{post_id}")
 def update_post(post_id: UUID, update: PostUpdate, token: Token) -> PostResponse:
-    return update_draft(token, post_id, {"text": update.text})
+    return update_draft(token, post_id, update.model_dump(mode="json", exclude_none=True))
 
 
 @router.put("/api/posts/{post_id}/image")
@@ -101,6 +184,38 @@ def update_image(post_id: UUID, file: UploadFile, token: Token) -> PostResponse:
     if old := rows[0]["image_path"]:
         delete_files(token, "post-images", [old])
     return post
+
+
+@router.post("/api/posts/{post_id}/approval")
+def approve(post_id: UUID, approval: Approval, token: Token) -> PostResponse:
+    """Takes the text as shown on the page, so exactly that goes online at that time."""
+    if not settings.supabase_secret_key.get_secret_value():
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Das automatische Veröffentlichen ist auf dem Server noch nicht eingerichtet.",
+        )
+    check_future(approval.scheduled_at)
+    if not read_image_paths(token, "id", post_id):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Instagram braucht ein Bild. Füge eines hinzu."
+        )
+    values = {**approval.model_dump(mode="json"), "status": "approved", "error": None}
+    return update_draft(token, post_id, values)
+
+
+@router.delete("/api/posts/{post_id}/approval", status_code=status.HTTP_204_NO_CONTENT)
+def withdraw_approval(post_id: UUID, token: Token) -> None:
+    rows = query_supabase(
+        token,
+        "PATCH",
+        "posts",
+        {"id": f"eq.{post_id}", "status": "eq.approved", "select": "id"},
+        {"status": "draft"},
+    )
+    if not rows:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Dieser Beitrag wird oder wurde schon veröffentlicht."
+        )
 
 
 @router.post("/api/posts/{post_id}/publish", status_code=status.HTTP_204_NO_CONTENT)

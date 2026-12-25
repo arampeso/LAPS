@@ -1,20 +1,22 @@
-import { Link } from 'react-router'
 import type { CurrentUser } from '../api.ts'
+import { CompanyForm } from '../components/CompanyForm.tsx'
 
-export function SettingsPage({ user }: { user: CurrentUser }) {
+interface Props {
+  user: CurrentUser
+  onCompanySaved: () => void
+}
+
+export function SettingsPage({ user, onCompanySaved }: Props) {
   return (
     <>
       <h1>Einstellungen</h1>
       <dl className="details">
-        <dt>Firma</dt>
-        <dd>
-          {user.company_name} <Link to="/unternehmen">Ändern</Link>
-        </dd>
         <dt>Name</dt>
         <dd>{user.name}</dd>
         <dt>E-Mail-Adresse</dt>
         <dd>{user.email}</dd>
       </dl>
+      <CompanyForm onSaved={onCompanySaved} />
       <p>
         Fragen, Verlauf und passende Textstellen aus euren Dateien gehen zum Beantworten an den
         KI-Anbieter Mistral.

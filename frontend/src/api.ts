@@ -45,14 +45,30 @@ export interface Connection {
 
 export interface Post {
   id: string
-  connection_id: string
+  agent_id: string
+  account_name: string
+  title: string
   text: string
-  /** "publishing" also means that Instagram gave no clear answer. */
-  status: 'draft' | 'publishing' | 'published'
+  /** "approved" goes online at scheduled_at. "publishing" also means that Instagram gave no clear answer. */
+  status: 'draft' | 'approved' | 'publishing' | 'published'
+  scheduled_at: string | null
   error: string | null
   link: string | null
   created_at: string
   image_url: string | null
+}
+
+export interface EventDetails {
+  title: string
+  notes: string
+  /** With a time zone, so it is the same moment everywhere. */
+  starts_at: string
+  /** Without an agent, the entry belongs to the company itself. */
+  agent_id: string | null
+}
+
+export interface CalendarEvent extends EventDetails {
+  id: string
 }
 
 export const supabase = createClient(
@@ -217,8 +233,32 @@ export function fetchPosts(agentId: string): Promise<Post[]> {
   return request(`/api/agents/${agentId}/posts`)
 }
 
-export function updatePost(id: string, text: string): Promise<Post> {
-  return request(`/api/posts/${id}`, 'PUT', { text })
+export function fetchPlannedPosts(start: Date, end: Date): Promise<Post[]> {
+  return request(`/api/posts?start=${start.toISOString()}&end=${end.toISOString()}`)
+}
+
+export interface PostPlan {
+  connection_id: string
+  title: string
+  notes: string
+  scheduled_at: string
+}
+
+/** The agent writes the draft, so this can take a while. */
+export function planPost(agentId: string, plan: PostPlan): Promise<void> {
+  return request(`/api/agents/${agentId}/posts`, 'POST', plan)
+}
+
+export function updatePost(id: string, text: string, scheduledAt: string | null): Promise<Post> {
+  return request(`/api/posts/${id}`, 'PUT', { text, scheduled_at: scheduledAt })
+}
+
+export function approvePost(id: string, text: string, scheduledAt: string): Promise<Post> {
+  return request(`/api/posts/${id}/approval`, 'POST', { text, scheduled_at: scheduledAt })
+}
+
+export function withdrawApproval(id: string): Promise<void> {
+  return request(`/api/posts/${id}/approval`, 'DELETE')
 }
 
 export function uploadPostImage(id: string, file: File): Promise<Post> {
@@ -233,6 +273,22 @@ export function publishPost(id: string, text: string): Promise<void> {
 
 export function deletePost(id: string): Promise<void> {
   return request(`/api/posts/${id}`, 'DELETE')
+}
+
+export function fetchEvents(start: Date, end: Date): Promise<CalendarEvent[]> {
+  return request(`/api/events?start=${start.toISOString()}&end=${end.toISOString()}`)
+}
+
+export function createEvent(details: EventDetails): Promise<CalendarEvent> {
+  return request('/api/events', 'POST', details)
+}
+
+export function updateEvent(id: string, details: EventDetails): Promise<CalendarEvent> {
+  return request(`/api/events/${id}`, 'PUT', details)
+}
+
+export function deleteEvent(id: string): Promise<void> {
+  return request(`/api/events/${id}`, 'DELETE')
 }
 
 /** Calls onAnswer with the whole answer so far whenever a new piece arrives. */

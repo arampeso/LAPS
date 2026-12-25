@@ -12,7 +12,7 @@ export function DeleteAgent({ agent, label, onDeleted }: Props) {
   const [pending, setPending] = useState(false)
 
   async function handleDelete() {
-    const question = `${agent.name} mit eigenen Dateien, Connections und Entwürfen löschen? Das Wissen der Firma und veröffentlichte Beiträge bleiben.`
+    const question = `${agent.name} mit eigenen Dateien, Connections, Entwürfen und geplanten Beiträgen löschen? Das Wissen der Firma und veröffentlichte Beiträge bleiben.`
     if (!window.confirm(question)) return
     setError('')
     setPending(true)

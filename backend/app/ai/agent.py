@@ -208,6 +208,45 @@ def _system_prompt(token: str, agent: Agent, question: str) -> str:
     return "\n".join([prompt, "Vorhandene Dateien:", *names, "\nGefundene Textstellen:", found])
 
 
+def write_post(model: BaseChatModel, token: str, agent: Agent, title: str, notes: str) -> str:
+    """Lets the agent write the text of a post, which a person checks before it goes online."""
+    task = (
+        "Schreibe den Text für einen Instagram-Beitrag, höchstens 1500 Zeichen. Antworte nur mit "
+        f"dem fertigen Text, ohne Einleitung oder Erklärung.\n\nThema: {title}"
+    )
+    if notes:
+        task += f"\nDas soll drinstehen: {notes}"
+    graph: Any = create_agent(
+        model,
+        tools=create_tools(token, agent, []),
+        system_prompt=_system_prompt(token, agent, f"{title}\n{notes}"),
+    )
+    try:
+        result = graph.invoke(
+            {"messages": [{"role": "user", "content": task}]}, {"recursion_limit": MAX_STEPS}
+        )
+    except Exception as error:
+        raise _explain(error) from None
+    text = str(result["messages"][-1].text).strip()
+    if not text:
+        raise AgentError("Das KI-Modell hat keinen Text geschrieben. Versuche es noch einmal.")
+    return text
+
+
+def _explain(error: Exception) -> AgentError:
+    # The error can contain parts of the key or the conversation, so only its kind is logged.
+    code = getattr(error, "status_code", None)
+    logger.warning("Agent failed: %s %s", type(error).__name__, code)
+    if code in (400, 401, 402, 403, 404):
+        # Trying again does not help, only the operator can change the key or the model.
+        message = "Die KI ist auf dem Server nicht richtig eingerichtet."
+    elif code == 429:
+        message = "Die KI ist gerade ausgelastet. Bitte versuche es später noch einmal."
+    else:
+        message = "Das KI-Modell antwortet gerade nicht. Bitte versuche es noch einmal."
+    return AgentError(message)
+
+
 def stream_answer(
     model: BaseChatModel, token: str, agent: Agent, messages: list[ChatMessage]
 ) -> Iterator[str]:
@@ -237,14 +276,4 @@ def stream_answer(
             last_id = chunk.id
             yield text
     except Exception as error:
-        # The error can contain parts of the key or the conversation, so only its kind is logged.
-        code = getattr(error, "status_code", None)
-        logger.warning("Agent failed: %s %s", type(error).__name__, code)
-        if code in (400, 401, 402, 403, 404):
-            # Trying again does not help, only the operator can change the key or the model.
-            message = "Die KI ist auf dem Server nicht richtig eingerichtet."
-        elif code == 429:
-            message = "Die KI ist gerade ausgelastet. Bitte versuche es später noch einmal."
-        else:
-            message = "Das KI-Modell antwortet gerade nicht. Bitte versuche es noch einmal."
-        raise AgentError(message) from None
+        raise _explain(error) from None
