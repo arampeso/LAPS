@@ -23,6 +23,7 @@ export function AgentForm({ agent, submitLabel, onSubmit }: Props) {
         name: String(form.get('name')),
         role: String(form.get('role')),
         instructions: String(form.get('instructions')),
+        writes_posts: form.has('writes_posts'),
       })
       setSaved(true)
     } catch (reason) {
@@ -59,6 +60,10 @@ export function AgentForm({ agent, submitLabel, onSubmit }: Props) {
           defaultValue={agent?.instructions}
         />
       </div>
+      <label className="check">
+        <input type="checkbox" name="writes_posts" defaultChecked={agent?.writes_posts} />
+        Darf Beiträge für Instagram schreiben
+      </label>
       {error && <p role="alert">{error}</p>}
       <div className="actions">
         <button className="button" disabled={pending}>

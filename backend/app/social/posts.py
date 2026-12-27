@@ -30,16 +30,13 @@ class Connection(BaseModel):
 CONNECTION_COLUMNS = ",".join(Connection.model_fields)
 
 
-def read_connections(token: str, agent_id: UUID) -> list[Connection]:
+def read_connections(token: str) -> list[Connection]:
+    """The accounts of the company. All agents that may write posts share them."""
     rows = query_supabase(
         token,
         "GET",
         "connections",
-        {
-            "select": CONNECTION_COLUMNS,
-            "agent_id": f"eq.{agent_id}",
-            "order": "account_name",
-        },
+        {"select": CONNECTION_COLUMNS, "order": "account_name"},
     )
     return [Connection.model_validate(row) for row in rows]
 

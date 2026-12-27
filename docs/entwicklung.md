@@ -85,16 +85,16 @@ Der gesamte Text der hochgeladenen Dateien und jede Suche gehen an den Anbieter 
 
 Fragen, Verlauf und gefundene Textstellen gehen an den eingestellten Anbieter. LAPS speichert den Verlauf nicht.
 
-### Connections: Instagram
+### Instagram
 
-Jeder KI-Mitarbeiter hat unter **Connections** eigene Instagram-Konten. Im Chat schreibt er auf Wunsch Beiträge und legt sie dort als Entwurf ab. Ein Mensch fügt ein Bild hinzu und gibt sie frei. Nötig ist ein professionelles Konto (Business oder Creator), aber keine Facebook-Seite.
+Jede Firma verbindet ihre Instagram-Konten einmal unter **Einstellungen**. Welche KI-Mitarbeiter dafür schreiben, legt bei jedem unter **Anpassen** der Schalter **Darf Beiträge für Instagram schreiben** fest (`writes_posts` in `agents`), am Anfang ist er aus. Im Chat schreibt ein KI-Mitarbeiter auf Wunsch Beiträge und legt sie unter **Beiträge** als Entwurf ab. Wird er gelöscht, bleibt das Konto verbunden. Ein Mensch fügt ein Bild hinzu und gibt sie frei. Nötig ist ein professionelles Konto (Business oder Creator), aber keine Facebook-Seite.
 
 Meta verlangt dafür einmalig eine eigene App pro Firma. In Vercel ist nichts nötig:
 
 1. Bei Facebook anmelden, sich einmalig [als Entwickler registrieren](https://developers.facebook.com/async/registration) und dann [eine App anlegen](https://developers.facebook.com/apps/creation/), mit dem Anwendungsfall „Messaging und Content auf Instagram verwalten“.
 2. In der App **Anwendungsfälle > Anpassen > API setup with Unified login** öffnen und ein Business-Portfolio verknüpfen und eine Konfiguration erstellen.
 3. Dort unter **Zugriffstoken generieren** das Instagram-Konto als **Instagram-Tester** hinzufügen und die Einladung bei Instagram annehmen: **Einstellungen > Website permissions > Apps and websites > Tester Invites**.
-4. Einen Zugangsschlüssel mit `instagram_basic` und `instagram_content_publish` erzeugen und bei **Connections** einfügen. Meta zeigt ihn nur einmal an.
+4. Einen Zugangsschlüssel mit `instagram_basic` und `instagram_content_publish` erzeugen und in LAPS unter **Einstellungen** einfügen. Meta zeigt ihn nur einmal an.
 
 Für eigene Konten ist keine App-Prüfung nötig. Eine Anmeldung per Knopf für Kunden bräuchte eine zentrale App mit Prüfung und Unternehmensverifizierung.
 
@@ -110,7 +110,7 @@ Den Takt gibt Supabase vor, weil Vercel im Hobby-Tarif nur einmal am Tag etwas s
 
 Dabei ist niemand angemeldet. Der Server braucht deshalb einmalig `SUPABASE_SECRET_KEY`: in Supabase unter **Settings > API Keys** den geheimen Schlüssel (`sb_secret_…`) kopieren und in Vercel wie `SETTINGS_ENCRYPTION_KEY` eintragen, danach neu veröffentlichen. Er umgeht die Zugriffsregeln der Datenbank und gehört nie ins Repository. Fehlt er, lassen sich Beiträge planen, aber nicht freigeben.
 
-Aus früheren Versionen stammen die Tabelle `meta_apps` und die Spalte `auto_publish` in `connections`. Der Code nutzt sie nicht mehr.
+Aus früheren Versionen stammen die Tabelle `meta_apps` und die Spalte `auto_publish` in `connections`. Der Code nutzt sie nicht mehr. Die Migration `company_connections` muss vor der Version mit einer Verbindung pro Firma laufen, `drop_connection_agent` danach.
 
 ## Prüfen
 
@@ -139,7 +139,7 @@ Jede Änderung kommt als neue Datei nach `supabase/migrations/` und wird unter d
 
 ## Online stellen
 
-Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen brauchen nur die KI-Mitarbeiter (`LLM_API_KEY`, `EMBEDDING_API_KEY`) und ihre Connections (`SETTINGS_ENCRYPTION_KEY`) und geplante Beiträge (`SUPABASE_SECRET_KEY`). Der Server läuft in Frankfurt (`regions` in `vercel.json`).
+Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen brauchen nur die KI-Mitarbeiter (`LLM_API_KEY`, `EMBEDDING_API_KEY`) und Instagram (`SETTINGS_ENCRYPTION_KEY`) und geplante Beiträge (`SUPABASE_SECRET_KEY`). Der Server läuft in Frankfurt (`regions` in `vercel.json`).
 
 Das Vercel-Projekt muss der Besitzer des Repositorys anlegen, solange es zu einem persönlichen GitHub-Konto gehört. Das Repository ist öffentlich. Würde es wieder privat, veröffentlicht Vercel im Hobby-Tarif nur Commits des Besitzers.
 

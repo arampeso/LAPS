@@ -21,6 +21,7 @@ AGENT = {
     "name": "Max",
     "role": "",
     "instructions": "",
+    "writes_posts": False,
 }
 
 

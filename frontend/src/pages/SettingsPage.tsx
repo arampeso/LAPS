@@ -1,5 +1,6 @@
 import type { CurrentUser } from '../api.ts'
 import { CompanyForm } from '../components/CompanyForm.tsx'
+import { Connections } from '../components/Connections.tsx'
 
 interface Props {
   user: CurrentUser
@@ -17,6 +18,7 @@ export function SettingsPage({ user, onCompanySaved }: Props) {
         <dd>{user.email}</dd>
       </dl>
       <CompanyForm onSaved={onCompanySaved} />
+      <Connections />
       <p>
         Fragen, Verlauf und passende Textstellen aus euren Dateien gehen zum Beantworten an den
         KI-Anbieter Mistral.

@@ -12,12 +12,13 @@ DETAILS = {
     "name": "Max",
     "role": "Vertrieb",
     "instructions": "",
+    "writes_posts": True,
 }
 
 
 def mock_requests(
     monkeypatch: pytest.MonkeyPatch,
-    rows: list[dict[str, str]] | None = None,
+    rows: list[dict[str, Any]] | None = None,
     database_status: int = 200,
 ) -> list[tuple[str, str, dict[str, Any]]]:
     calls: list[tuple[str, str, dict[str, Any]]] = []
@@ -48,6 +49,14 @@ def test_updates_an_agent(monkeypatch: pytest.MonkeyPatch) -> None:
     assert client.put(f"/api/agents/{AGENT_ID}", json=DETAILS).status_code == 200
     assert calls[-1][0] == "PATCH"
     assert calls[-1][2]["params"]["id"] == f"eq.{AGENT_ID}"
+
+
+def test_an_older_page_keeps_the_switch(monkeypatch: pytest.MonkeyPatch) -> None:
+    row = {"id": AGENT_ID, **DETAILS}
+    calls = mock_requests(monkeypatch, [row])
+    details = {key: DETAILS[key] for key in ("name", "role", "instructions")}
+    assert client.put(f"/api/agents/{AGENT_ID}", json=details).json()["writes_posts"] is True
+    assert calls[-1][2]["json"] == details
 
 
 @pytest.mark.parametrize(

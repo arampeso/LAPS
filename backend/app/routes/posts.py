@@ -137,7 +137,12 @@ def plan_post(agent_id: UUID, post: PlannedPost, token: Token) -> None:
     """The agent writes a draft. It only goes online once a person has approved it."""
     check_future(post.scheduled_at)
     agent = find_agent(token, agent_id)
-    accounts = {account.id: account for account in read_connections(token, agent_id)}
+    if not agent.writes_posts:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            f"{agent.name} darf keine Beiträge schreiben. Das lässt sich unter „Anpassen“ ändern.",
+        )
+    accounts = {account.id: account for account in read_connections(token)}
     if post.connection_id not in accounts:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Diese Verbindung gibt es nicht mehr.")
     model = create_model()
