@@ -217,3 +217,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Instagram wird einmal für die ganze Firma verbunden, unter „Einstellungen“. Jeder KI-Mitarbeiter hat unter „Anpassen“ den Schalter „Darf Beiträge für Instagram schreiben“. Der Tab „Connections“ heißt jetzt „Beiträge“ und zeigt nur noch die Beiträge. Die Migration `company_connections` legt die Spalte `writes_posts` an, übernimmt bestehende Verbindungen und führt doppelte zusammen. `drop_connection_agent` entfernt danach die alte Zuordnung.
 
 **Warum so:** Ein Betrieb hat meist ein Instagram-Konto und soll den Zugangsschlüssel nicht für jeden KI-Mitarbeiter neu einfügen. Mehrere Konten bleiben möglich. Der Schalter ist am Anfang aus, damit nur schreibt, wer es soll. Wer schon eine Verbindung hatte, behält das Recht. Wird ein KI-Mitarbeiter gelöscht, bleibt die Verbindung. Die erste Migration muss vor dieser Version laufen und stört die alte nicht, die zweite erst danach. Offen: Test mit einem echten Konto.
+
+## 2026-12-25: feat(kalender): Ganztägige Termine, auch über mehrere Tage
+
+**Was:** Eigene Termine haben ein Häkchen „Ganztägig“. Statt der Uhrzeiten wählt man dann den ersten und letzten Tag, und der Termin steht als ein Balken im Kalender. Neu ist die Spalte `all_day` in `events` (Migration `all_day_events`).
+
+**Warum so:** Der Projektinhaber möchte auch Urlaub oder Messen eintragen. Ein ganztägiger Termin geht von Mitternacht bis Mitternacht nach dem letzten Tag, so reichen die vorhandenen Spalten für Anfang und Ende. Der Kalender lädt jetzt auch Termine, die vor dem gezeigten Monat begonnen haben. Beiträge behalten eine feste Uhrzeit. Die Migration muss laufen, bevor diese Version online geht. Vor dem Veröffentlichen wurde Arams Umstellung auf eine Verbindung pro Firma übernommen und alles neu geprüft.

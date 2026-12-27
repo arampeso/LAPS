@@ -15,6 +15,7 @@ EVENT = {
     "notes": "",
     "starts_at": "2027-01-01T09:00:00Z",
     "ends_at": "2027-01-01T10:30:00Z",
+    "all_day": False,
     "agent_id": AGENT_ID,
     "topic_id": None,
 }
@@ -59,7 +60,8 @@ def test_reads_the_events_of_a_period_in_utc(monkeypatch: pytest.MonkeyPatch) ->
     period = {"start": "2026-12-28T00:00:00+01:00", "end": "2027-02-01T00:00:00+01:00"}
     assert client.get("/api/events", params=period).json() == [{"id": EVENT_ID, **EVENT}]
     assert calls[-1][2]["params"]["and"] == (
-        "(starts_at.gte.2026-12-27T23:00:00+00:00,starts_at.lt.2027-01-31T23:00:00+00:00)"
+        "(starts_at.lt.2027-01-31T23:00:00+00:00,"
+        "or(starts_at.gte.2026-12-27T23:00:00+00:00,ends_at.gt.2026-12-27T23:00:00+00:00))"
     )
 
 
@@ -86,9 +88,14 @@ def test_reports_missing_agents_topics_and_events(monkeypatch: pytest.MonkeyPatc
 
 @pytest.mark.parametrize(
     "change",
-    [{"title": " "}, {"starts_at": "2027-01-01T09:00:00"}, {"ends_at": "2027-01-01T09:00:00Z"}],
+    [
+        {"title": " "},
+        {"starts_at": "2027-01-01T09:00:00"},
+        {"ends_at": "2027-01-01T09:00:00Z"},
+        {"all_day": True, "ends_at": None},
+    ],
 )
-def test_rejects_invalid_events(monkeypatch: pytest.MonkeyPatch, change: dict[str, str]) -> None:
+def test_rejects_invalid_events(monkeypatch: pytest.MonkeyPatch, change: dict[str, Any]) -> None:
     calls = mock_database(monkeypatch)
     assert client.post("/api/events", json={**EVENT, **change}).status_code == 422
     assert calls == []
