@@ -235,3 +235,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Der Chat steht in einer mittigen Spalte, mit persönlicher Begrüßung und Vorschlägen zum Anklicken. Das Eingabefeld ist rund, wächst mit und bleibt im Gespräch unten stehen. Antworten zeigen das Symbol des KI-Mitarbeiters, drei Punkte zeigen, dass er schreibt, und Knopf und eigene Nachrichten haben seine Farbe. Der Kopfbereich ist kleiner, und die Seite scrollt bei neuen Antworten mit.
 
 **Warum so:** Der Projektinhaber fand das Fenster langweilig und ungewohnt, denn es sah aus wie ein Formular. Jetzt ähnelt es bekannten Chats. Ein Vorschlag füllt nur das Feld, damit man den Satz ergänzen kann und nicht ungewollt ein Beitrag entsteht. Der Vorschlag für Instagram erscheint nur bei KI-Mitarbeitern, die Beiträge schreiben dürfen. Server und Datenbank bleiben gleich. Der Verlauf wird weiterhin nicht gespeichert.
+
+## 2026-12-28: feat(darstellung): Zwischen Hell und Dunkel umschalten
+
+**Was:** Oben rechts wechselt ein Knopf zwischen heller und dunkler Darstellung. In den Einstellungen gibt es dazu die Auswahl „Automatisch“, „Hell“ und „Dunkel“. Bei Umschaltern dieser Art, auch beim Eintragen im Kalender, ist die gewählte Option deutlicher zu erkennen.
+
+**Warum so:** Der Projektinhaber möchte die Darstellung für die ganze Web-App wählen können. Bisher entschied allein das Gerät, das bleibt als „Automatisch“ der Standard. Die Farben gab es schon in beiden Varianten, deshalb genügt ein Merkmal am obersten Element der Seite. Die Auswahl liegt im Browser und gilt nur dort, dafür bleibt die Datenbank gleich. `public/theme.js` lädt sie, bevor die Seite gezeichnet wird, damit nicht kurz die falsche Farbe aufblitzt. Es ist eine eigene Datei, weil die Content-Security-Policy keine Skripte direkt in der Seite erlaubt.

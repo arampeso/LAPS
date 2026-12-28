@@ -66,6 +66,8 @@ beforeEach(() => {
   auth.getSession.mockResolvedValue(SESSION)
   auth.signOut.mockResolvedValue({ error: null })
   vi.stubGlobal('fetch', vi.fn(respond()))
+  // jsdom has no media queries. The device is set to light.
+  vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }))
 })
 
 afterEach(() => {
@@ -104,6 +106,20 @@ test('navigates between pages and logs out', async () => {
   expect(screen.getByText('mia@example.com')).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Abmelden' }))
   expect(await screen.findByRole('heading', { name: 'Anmelden' })).toBeTruthy()
+})
+
+test('switches between light, dark and the setting of the device', async () => {
+  const root = document.documentElement
+  renderApp('/einstellungen')
+  await userEvent.click(await screen.findByRole('button', { name: 'Dunkle Darstellung' }))
+  expect(root.dataset.theme).toBe('dark')
+  expect(localStorage.getItem('theme')).toBe('dark')
+  expect(screen.getByRole('button', { name: 'Dunkel', pressed: true })).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Helle Darstellung' }))
+  expect(root.dataset.theme).toBe('light')
+  await userEvent.click(screen.getByRole('button', { name: 'Automatisch' }))
+  expect(root.dataset.theme).toBeUndefined()
+  expect(localStorage.getItem('theme')).toBeNull()
 })
 
 test('edits the company details', async () => {

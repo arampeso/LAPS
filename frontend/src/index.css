@@ -11,6 +11,15 @@
   --on-accent: #101418;
 }
 
+/* Chosen by the user. Otherwise the device decides. */
+[data-theme='light'] {
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 [hidden] {
   display: none !important;
 }
@@ -216,8 +225,12 @@ h2 {
   height: 44px;
   display: grid;
   place-content: center;
+  padding: 0;
+  border: 0;
   border-radius: 8px;
+  background: none;
   color: inherit;
+  cursor: pointer;
 }
 
 .icon-link:hover {
@@ -541,6 +554,21 @@ h2 {
 }
 
 .details dt {
+  color: var(--muted);
+}
+
+.theme-choice {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+}
+
+.theme-choice .kind {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.theme-choice p {
   color: var(--muted);
 }
 
@@ -929,7 +957,8 @@ h2 {
 }
 
 .kind [aria-pressed='true'] {
-  background: var(--bg);
+  background: var(--ink);
+  color: var(--bg);
 }
 
 .post label:has(input[type='datetime-local']) {

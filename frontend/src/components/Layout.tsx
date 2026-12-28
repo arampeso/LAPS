@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet } from 'react-router'
 import type { Agent, CurrentUser } from '../api.ts'
+import { setTheme, useIsDark } from '../theme.ts'
 import { Avatar } from './Avatar.tsx'
 import { Icon } from './Icon.tsx'
 
@@ -10,6 +11,8 @@ interface Props {
 }
 
 export function Layout({ agents, user, onLogout }: Props) {
+  const dark = useIsDark()
+  const themeLabel = dark ? 'Helle Darstellung' : 'Dunkle Darstellung'
   return (
     <div className="layout">
       <header className="topbar">
@@ -17,6 +20,14 @@ export function Layout({ agents, user, onLogout }: Props) {
           {user.company_name}
         </Link>
         <strong className="user">{user.name}</strong>
+        <button
+          className="icon-link"
+          onClick={() => setTheme(dark ? 'light' : 'dark')}
+          aria-label={themeLabel}
+          title={themeLabel}
+        >
+          <Icon name={dark ? 'sun' : 'moon'} />
+        </button>
         <NavLink
           className="icon-link"
           to="/einstellungen"
