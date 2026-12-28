@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     # Encrypts the access tokens of connected accounts.
     settings_encryption_key: SecretStr = SecretStr("")
 
+    # The app of the operator at Meta. All companies log in to Instagram through it. The
+    # configuration belongs to the app and says what LAPS asks for.
+    meta_app_id: str = ""
+    meta_app_secret: SecretStr = SecretStr("")
+    meta_config_id: str = ""
+
     # Makes the files searchable by meaning. Without a key, files are only searched by words.
     embedding_api_key: SecretStr = SecretStr("")
     embedding_base_url: str = "https://api.mistral.ai/v1"

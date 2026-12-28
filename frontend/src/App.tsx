@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { type Agent, type CurrentUser, fetchAgents, fetchCurrentUser, logout } from './api.ts'
 import { Layout } from './components/Layout.tsx'
 import { AgentPage } from './pages/AgentPage.tsx'
+import { InstagramLoginPage } from './pages/InstagramLoginPage.tsx'
 import { KnowledgePage } from './pages/KnowledgePage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { NewAgentPage } from './pages/NewAgentPage.tsx'
@@ -92,6 +93,7 @@ export function App() {
         />
         <Route path="wissen" element={<KnowledgePage />} />
         <Route path="einstellungen" element={<SettingsPage user={user} onCompanySaved={loadUser} />} />
+        <Route path="einstellungen/instagram" element={<InstagramLoginPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

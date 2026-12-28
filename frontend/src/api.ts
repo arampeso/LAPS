@@ -91,6 +91,8 @@ export interface CalendarEvent extends EventDetails {
 export const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+  // Otherwise Supabase takes a login canceled at Instagram for a failed one of its own.
+  { auth: { detectSessionInUrl: false } },
 )
 
 const UNREACHABLE = 'Der Server ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.'
@@ -241,9 +243,15 @@ export function deleteConnection(id: string): Promise<void> {
   return request(`/api/connections/${id}`, 'DELETE')
 }
 
-/** Connects all Instagram accounts the access token of Meta was made for. */
-export function connectInstagram(accessToken: string): Promise<void> {
-  return request('/api/connections', 'POST', { access_token: accessToken })
+/** Returns the page of Meta where the user logs in with Instagram or Facebook. */
+export async function startInstagramLogin(): Promise<string> {
+  const redirect_uri = `${window.location.origin}/einstellungen/instagram`
+  const path = '/api/connections/instagram/login'
+  return (await request<{ url: string }>(path, 'POST', { redirect_uri })).url
+}
+
+export function finishInstagramLogin(code: string, state: string): Promise<void> {
+  return request('/api/connections/instagram', 'POST', { code, state })
 }
 
 export function fetchPosts(agentId: string): Promise<Post[]> {

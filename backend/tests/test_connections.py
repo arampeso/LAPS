@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
@@ -16,7 +16,9 @@ from app.supabase import auth_headers
 client = TestClient(app, headers={"Authorization": "Bearer token-of-mia"})
 AGENT_ID = "525539cd-4b6b-4d5d-a606-20d2f9da09be"
 POST_ID = "a3343de1-9793-46ba-966c-b089649297d4"
-CONNECT_PATH = "/api/connections"
+LOGIN_PATH = "/api/connections/instagram"
+CALLBACK = "https://laps.example/einstellungen/instagram"
+CODE = "oauth/access_token"
 ACCOUNTS = "me/assigned_instagram_accounts"
 FINISHED = httpx.Response(200, json={"status_code": "FINISHED"})
 JPEG = b"\xff\xd8\xff rest of the image"
@@ -26,6 +28,9 @@ JPEG = b"\xff\xd8\xff rest of the image"
 def configured(monkeypatch: pytest.MonkeyPatch) -> None:
     key = SecretStr(Fernet.generate_key().decode())
     monkeypatch.setattr(settings, "settings_encryption_key", key)
+    monkeypatch.setattr(settings, "meta_app_id", "123")
+    monkeypatch.setattr(settings, "meta_app_secret", SecretStr("app-secret"))
+    monkeypatch.setattr(settings, "meta_config_id", "456")
     monkeypatch.setattr("app.social.instagram.STATUS_PAUSE", 0)
 
 
@@ -49,6 +54,7 @@ class Services:
         self.meta: list[tuple[str, dict[str, str]]] = []
         self.answers: dict[str, httpx.Response | Exception] = {}
         self.saved: list[dict[str, str]] = []
+        self.company = "company"
         self.token = encrypt(SecretStr("account-token"))
         self.created: dict[str, Any] = {}
         self.writes_posts = True
@@ -74,7 +80,7 @@ class Services:
                     for p in kwargs["json"]["paths"]
                 ]
         elif path.endswith("/profiles"):
-            result = [{"company_id": "company"}]
+            result = [{"company_id": self.company}]
         elif path.endswith("/documents"):
             result = [{"id": "file", "company_id": "company"}] if method == "GET" else []
         elif path.endswith("/agents"):
@@ -128,44 +134,105 @@ def publish(text: str = "Neu") -> Any:
     return client.post(f"/api/posts/{POST_ID}/publish", json={"text": text})
 
 
-def test_connects_all_accounts_of_a_token(monkeypatch: pytest.MonkeyPatch) -> None:
-    services = use(monkeypatch, Services())
+def start_login() -> str:
+    """Returns the state that Instagram sends back after the login."""
+    response = client.post(f"{LOGIN_PATH}/login", json={"redirect_uri": CALLBACK})
+    assert response.status_code == 200
+    url: str = response.json()["url"]
+    return parse_qs(urlparse(url).query)["state"][0]
+
+
+def finish_login(state: str) -> Any:
+    return client.post(LOGIN_PATH, json={"code": "the-code", "state": state})
+
+
+def allow_login(services: Services) -> None:
     data = [{"id": "17", "username": "muster"}, {"id": "18", "username": "zweites"}]
-    services.answers[ACCOUNTS] = httpx.Response(200, json={"data": data})
-    assert client.post(CONNECT_PATH, json={"access_token": "new-token"}).status_code == 204
-    assert services.meta == [(ACCOUNTS, {"fields": "id,username", "access_token": "new-token"})]
+    services.answers |= {
+        CODE: httpx.Response(200, json={"access_token": "new-token"}),
+        ACCOUNTS: httpx.Response(200, json={"data": data}),
+    }
+
+
+def test_sends_the_user_to_meta(monkeypatch: pytest.MonkeyPatch) -> None:
+    use(monkeypatch, Services())
+    response = client.post(f"{LOGIN_PATH}/login", json={"redirect_uri": CALLBACK})
+    url = urlparse(response.json()["url"])
+    values = parse_qs(url.query)
+    assert (url.hostname, url.path) == ("www.facebook.com", "/v27.0/dialog/oauth")
+    assert (values["client_id"], values["config_id"]) == (["123"], ["456"])
+    assert values["redirect_uri"] == [CALLBACK]
+    assert values["override_default_response_type"] == ["true"]
+    assert "app-secret" not in response.text
+    other = {"redirect_uri": "https://laps.example/other"}
+    assert client.post(f"{LOGIN_PATH}/login", json=other).status_code == 422
+
+
+def test_connects_all_accounts_of_a_login(monkeypatch: pytest.MonkeyPatch) -> None:
+    services = use(monkeypatch, Services())
+    allow_login(services)
+    assert finish_login(start_login()).status_code == 204
+    assert [path for path, _ in services.meta] == [CODE, ACCOUNTS]
+    assert services.meta[0][1] == {
+        "client_id": "123",
+        "client_secret": "app-secret",
+        "redirect_uri": CALLBACK,
+        "code": "the-code",
+    }
+    assert services.meta[1][1]["access_token"] == "new-token"
     assert [(row["account_id"], row["account_name"]) for row in services.saved] == [
         ("17", "muster"),
         ("18", "zweites"),
     ]
     for row in services.saved:
         assert row["company_id"] == "company"
-        assert "agent_id" not in row
         assert decrypt(row["encrypted_token"]).get_secret_value() == "new-token"
     # The token never reaches the website.
-    assert client.get(CONNECT_PATH).json() == [{"id": AGENT_ID, "account_name": "muster"}]
+    connections = client.get("/api/connections").json()
+    assert connections == [{"id": AGENT_ID, "account_name": "muster"}]
+
+
+def test_only_finishes_an_own_and_recent_login(monkeypatch: pytest.MonkeyPatch) -> None:
+    services = use(monkeypatch, Services())
+    allow_login(services)
+    state = start_login()
+    services.company = "other"
+    assert finish_login(state).status_code == 422
+    services.company = "company"
+    assert finish_login(services.token).status_code == 422
+    monkeypatch.setattr("app.routes.connections.LOGIN_SECONDS", -1)
+    assert finish_login(state).status_code == 422
+    assert (services.meta, services.saved) == ([], [])
 
 
 @pytest.mark.parametrize(
-    ("answer", "expected"),
+    ("path", "answer", "expected"),
     [
-        (httpx.Response(200, json={"data": []}), "kein Instagram-Konto"),
-        (httpx.Response(200, json={}), "unerwartet"),
-        (refused(190, "x"), "ungültig"),
-        (refused(1, "Bad new-token"), "Bad …"),
-        (httpx.ReadTimeout("slow"), "nicht erreichbar"),
+        (CODE, refused(1, "Bad the-code app-secret"), "Bad … …"),
+        (CODE, httpx.Response(200, json={}), "unerwartet"),
+        (CODE, httpx.ReadTimeout("slow"), "nicht erreichbar"),
+        (ACCOUNTS, refused(190, "x"), "gilt nicht mehr"),
+        (ACCOUNTS, refused(1, "Bad new-token"), "Bad …"),
+        (ACCOUNTS, httpx.Response(200, json={"data": []}), "kein Instagram-Konto"),
     ],
 )
-def test_explains_a_token_that_does_not_work(
-    monkeypatch: pytest.MonkeyPatch, answer: httpx.Response | Exception, expected: str
+def test_explains_a_failed_login(
+    monkeypatch: pytest.MonkeyPatch, path: str, answer: httpx.Response | Exception, expected: str
 ) -> None:
     services = use(monkeypatch, Services())
-    services.answers[ACCOUNTS] = answer
-    response = client.post(CONNECT_PATH, json={"access_token": "new-token"})
+    allow_login(services)
+    services.answers[path] = answer
+    response = finish_login(start_login())
     assert response.status_code == 422
     assert expected in response.json()["detail"]
-    assert "new-token" not in response.text
     assert services.saved == []
+
+
+def test_explains_a_missing_app(monkeypatch: pytest.MonkeyPatch) -> None:
+    use(monkeypatch, Services())
+    monkeypatch.setattr(settings, "meta_config_id", "")
+    response = client.post(f"{LOGIN_PATH}/login", json={"redirect_uri": CALLBACK})
+    assert response.status_code == 503
 
 
 def test_publishes_on_instagram(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -205,8 +272,8 @@ def test_checks_the_rules_of_instagram(
 @pytest.mark.parametrize(
     ("code", "message", "expected"),
     [
-        (190, "x", "abgelaufen"),
-        (200, "x", "Berechtigungen"),
+        (190, "x", "gilt nicht mehr"),
+        (200, "x", "nicht veröffentlichen"),
         (100, "Bad account-token here", "Bad … here"),
     ],
 )
@@ -272,7 +339,7 @@ def test_a_refused_due_post_waits_for_a_person(monkeypatch: pytest.MonkeyPatch) 
     services.answers = {"9/media": refused(190, "x")}
     client.post("/api/posts/publish-due")
     assert services.post["status"] == "draft"
-    assert "abgelaufen" in services.post["error"]
+    assert "gilt nicht mehr" in services.post["error"]
 
 
 @pytest.mark.usefixtures("scheduler")
@@ -366,5 +433,5 @@ def test_deletes_images_as_well(monkeypatch: pytest.MonkeyPatch, path: str) -> N
 
 def test_requires_login() -> None:
     anonymous = TestClient(app)
-    assert anonymous.post(CONNECT_PATH, json={"access_token": "x"}).status_code == 401
+    assert anonymous.post(LOGIN_PATH, json={"code": "x", "state": "x"}).status_code == 401
     assert anonymous.post(f"/api/posts/{POST_ID}/publish", json={"text": "x"}).status_code == 401

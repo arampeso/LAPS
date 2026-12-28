@@ -53,37 +53,37 @@ export function Connections() {
   }
 
   return (
-    <>
-      <section className="connections">
-        <h2>Instagram</h2>
-        <p>
-          Verbinde ein Konto einmal für die ganze Firma. Welche KI-Mitarbeiter dafür Beiträge
-          schreiben, stellst du bei jedem unter „Anpassen“ ein. Es muss ein professionelles Konto
-          sein (Business oder Creator).
-        </p>
-        {connections.length > 0 && (
-          <ul className="files" aria-label="Konten">
-            {connections.map((connection) => (
-              <li key={connection.id}>
-                <div>
-                  <strong>{connection.account_name}</strong>
-                  <span>Instagram</span>
-                </div>
-                <button
-                  className="button quiet"
-                  disabled={pending}
-                  aria-label={`${connection.account_name} trennen`}
-                  onClick={() => handleDelete(connection)}
-                >
-                  Trennen
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {error && <p role="alert">{error}</p>}
-      </section>
-      <ConnectInstagram onConnected={load} />
-    </>
+    <section className="connections">
+      <h2>Instagram</h2>
+      <p>
+        Verbinde ein Konto einmal für die ganze Firma. Welche KI-Mitarbeiter dafür Beiträge
+        schreiben, stellst du bei jedem unter „Anpassen“ ein. Es muss ein professionelles Konto
+        sein (Business oder Creator). Du meldest dich direkt bei Meta mit deinen Zugangsdaten von
+        Instagram an, LAPS sieht dein Passwort nicht. Meta fragt dabei auch nach deinem
+        Business-Portfolio.
+      </p>
+      {connections.length > 0 && (
+        <ul className="files" aria-label="Konten">
+          {connections.map((connection) => (
+            <li key={connection.id}>
+              <div>
+                <strong>{connection.account_name}</strong>
+                <span>Instagram</span>
+              </div>
+              <button
+                className="button quiet"
+                disabled={pending}
+                aria-label={`${connection.account_name} trennen`}
+                onClick={() => handleDelete(connection)}
+              >
+                Trennen
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <ConnectInstagram />
+    </section>
   )
 }

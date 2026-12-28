@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App.tsx'
@@ -261,27 +262,47 @@ test('publishes a draft with the text on the page', async () => {
   expect(sentBody('POST')).toEqual({ text: 'Hallo Welt' })
 })
 
-test('connects Instagram with a token', async () => {
-  const connections: object[] = []
+test('leads to the login of Instagram', async () => {
+  const assign = vi.fn()
+  vi.stubGlobal('location', { origin: 'https://laps.example', assign })
   vi.mocked(fetch).mockImplementation(
-    respond(
-      (path, init) => {
-        if (path !== '/api/connections') return undefined
-        if (init?.method !== 'POST') return Response.json(connections)
-        connections.push({ id: 'insta', account_name: 'muster' })
-        return new Response(null, { status: 204 })
-      },
-      [NOVA],
-    ),
+    respond((path) => {
+      if (path === '/api/connections/instagram/login') {
+        return Response.json({ url: 'https://www.facebook.com/v27.0/dialog/oauth?x' })
+      }
+    }),
   )
   renderApp('/einstellungen')
-  const token = await screen.findByLabelText<HTMLInputElement>('Zugangsschlüssel')
-  await userEvent.type(token, 'secret')
-  await userEvent.click(screen.getByRole('button', { name: 'Verbinden' }))
-  const accounts = await screen.findByRole('list', { name: 'Konten' })
-  expect(within(accounts).getByText('muster')).toBeTruthy()
-  expect(token.value).toBe('')
-  expect(sentBody('POST')).toEqual({ access_token: 'secret' })
+  await userEvent.click(await screen.findByRole('button', { name: 'Mit Instagram verbinden' }))
+  expect(sentBody('POST')).toEqual({
+    redirect_uri: 'https://laps.example/einstellungen/instagram',
+  })
+  expect(assign).toHaveBeenCalledWith('https://www.facebook.com/v27.0/dialog/oauth?x')
+})
+
+test('finishes the login of Instagram once', async () => {
+  vi.mocked(fetch).mockImplementation(
+    respond((path) =>
+      path === '/api/connections/instagram' ? new Response(null, { status: 204 }) : undefined,
+    ),
+  )
+  render(
+    <StrictMode>
+      <MemoryRouter initialEntries={['/einstellungen/instagram?code=abc&state=xyz']}>
+        <App />
+      </MemoryRouter>
+    </StrictMode>,
+  )
+  expect(await screen.findByText('Dein Konto ist verbunden.')).toBeTruthy()
+  expect(sentBody('POST')).toEqual({ code: 'abc', state: 'xyz' })
+  const calls = vi.mocked(fetch).mock.calls
+  expect(calls.filter(([path]) => path === '/api/connections/instagram')).toHaveLength(1)
+})
+
+test('explains a canceled login of Instagram', async () => {
+  renderApp('/einstellungen/instagram?error=access_denied&error_reason=user_denied')
+  expect((await screen.findByRole('alert')).textContent).toContain('abgebrochen')
+  expect(screen.getByRole('button', { name: 'Mit Instagram verbinden' })).toBeTruthy()
 })
 
 function tomorrowAt(hour: number) {

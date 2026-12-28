@@ -588,7 +588,8 @@ h2 {
 }
 
 .details a,
-.agent-form a {
+.agent-form a,
+.connections a:not(.button) {
   color: inherit;
 }
 
@@ -596,23 +597,6 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-}
-
-.key-form {
-  display: grid;
-  gap: 8px;
-}
-
-.steps {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding-left: 20px;
-}
-
-.steps code {
-  overflow-wrap: anywhere;
-  user-select: all;
 }
 
 /* Knowledge */

@@ -89,16 +89,19 @@ Fragen, Verlauf und gefundene Textstellen gehen an den eingestellten Anbieter. L
 
 Jede Firma verbindet ihre Instagram-Konten einmal unter **Einstellungen**. Welche KI-Mitarbeiter dafür schreiben, legt bei jedem unter **Anpassen** der Schalter **Darf Beiträge für Instagram schreiben** fest (`writes_posts` in `agents`), am Anfang ist er aus. Im Chat schreibt ein KI-Mitarbeiter auf Wunsch Beiträge und legt sie unter **Beiträge** als Entwurf ab. Wird er gelöscht, bleibt das Konto verbunden. Ein Mensch fügt ein Bild hinzu und gibt sie frei. Nötig ist ein professionelles Konto (Business oder Creator), aber keine Facebook-Seite.
 
-Meta verlangt dafür einmalig eine eigene App pro Firma. In Vercel ist nichts nötig:
+Verbunden wird mit dem Knopf **Mit Instagram verbinden**: Der Benutzer meldet sich auf einer Seite von Meta mit Instagram oder Facebook an („Instagram API with Unified Login“), wählt sein Business-Portfolio und sein Konto und kommt nach `/einstellungen/instagram` zurück. LAPS tauscht den mitgeschickten Code gegen einen Zugangsschlüssel. Das Passwort sieht nur Meta.
 
-1. Bei Facebook anmelden, sich einmalig [als Entwickler registrieren](https://developers.facebook.com/async/registration) und dann [eine App anlegen](https://developers.facebook.com/apps/creation/), mit dem Anwendungsfall „Messaging und Content auf Instagram verwalten“.
-2. In der App **Anwendungsfälle > Anpassen > API setup with Unified login** öffnen und ein Business-Portfolio verknüpfen und eine Konfiguration erstellen.
-3. Dort unter **Zugriffstoken generieren** das Instagram-Konto als **Instagram-Tester** hinzufügen und die Einladung bei Instagram annehmen: **Einstellungen > Website permissions > Apps and websites > Tester Invites**.
-4. Einen Zugangsschlüssel mit `instagram_basic` und `instagram_content_publish` erzeugen und in LAPS unter **Einstellungen** einfügen. Meta zeigt ihn nur einmal an.
+Dafür braucht der Betreiber einmalig eine App bei Meta, die für alle Firmen gilt:
 
-Für eigene Konten ist keine App-Prüfung nötig. Eine Anmeldung per Knopf für Kunden bräuchte eine zentrale App mit Prüfung und Unternehmensverifizierung.
+1. Bei Facebook anmelden, sich [als Entwickler registrieren](https://developers.facebook.com/async/registration) und [eine App anlegen](https://developers.facebook.com/apps/creation/), mit dem Anwendungsfall „Messaging und Content auf Instagram verwalten“. Sie muss zu einem Business-Portfolio gehören.
+2. **Anwendungsfälle > Anpassen > API setup with Unified login** öffnen und unter **Configure your app** eine Konfiguration erstellen: Zugriffstoken **System-user access token**, Ablauf **nie**, mit `instagram_basic` und `instagram_content_publish`. Die Berechtigungen für Werbung (`ads_…`) entfernen. Dann **Use this configuration** wählen.
+3. Als **Redirect URL** `https://laps-blush.vercel.app/einstellungen/instagram` eintragen und speichern. Die Adresse muss genau stimmen, auch ohne Schrägstrich am Ende.
+4. In Vercel eintragen und danach neu veröffentlichen: `META_APP_ID` und `META_APP_SECRET` (als **Sensitive**) aus **App-Einstellungen > Allgemeines**, dazu `META_CONFIG_ID`. Die steht in der **Login URL** hinter `config_id=`.
+5. Zum Testen das eigene Konto unter **Zugriffstoken generieren** als **Instagram-Tester** hinzufügen und die Einladung bei Instagram annehmen: **Einstellungen > Website permissions > Apps and websites > Tester Invites**.
 
-Die Zugangsschlüssel liegen verschlüsselt in `connections`, Bilder im privaten Bucket `post-images`. Läuft ein Schlüssel ab, meldet LAPS das beim Veröffentlichen, und ein neuer wird genauso eingefügt. Instagram bekommt für ein Bild einen Link, der nach einer Stunde abläuft. Antwortet Instagram beim Veröffentlichen nicht eindeutig, bleibt der Beitrag auf „Unklar“ und wird nicht erneut gesendet, damit nichts doppelt erscheint.
+Bis Meta die App geprüft hat (**Advanced Access** für jede Berechtigung der Konfiguration), geht das nur mit Personen, die eine Rolle in der App haben. Für die Prüfung verlangt Meta ein bestätigtes Unternehmen, eine Datenschutzerklärung und ein Video des Ablaufs. Eine Datenschutzerklärung gibt es in LAPS noch nicht.
+
+Die Zugangsschlüssel liegen verschlüsselt in `connections`, Bilder im privaten Bucket `post-images`. Ein Schlüssel läuft nicht ab, wenn die Konfiguration das so festlegt. Entfernt die Firma die App aus ihrem Portfolio, meldet LAPS das beim Veröffentlichen, und sie verbindet das Konto neu. Instagram bekommt für ein Bild einen Link, der nach einer Stunde abläuft. Antwortet Instagram beim Veröffentlichen nicht eindeutig, bleibt der Beitrag auf „Unklar“ und wird nicht erneut gesendet, damit nichts doppelt erscheint.
 
 ### Kalender und geplante Beiträge
 
@@ -139,7 +142,7 @@ Jede Änderung kommt als neue Datei nach `supabase/migrations/` und wird unter d
 
 ## Online stellen
 
-Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen brauchen nur die KI-Mitarbeiter (`LLM_API_KEY`, `EMBEDDING_API_KEY`) und Instagram (`SETTINGS_ENCRYPTION_KEY`) und geplante Beiträge (`SUPABASE_SECRET_KEY`). Der Server läuft in Frankfurt (`regions` in `vercel.json`).
+Vercel veröffentlicht jeden Stand von `main` und erstellt für jeden Pull Request eine Vorschau. Umgebungsvariablen brauchen nur die KI-Mitarbeiter (`LLM_API_KEY`, `EMBEDDING_API_KEY`) Instagram (`SETTINGS_ENCRYPTION_KEY`, `META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID`) und geplante Beiträge (`SUPABASE_SECRET_KEY`). Der Server läuft in Frankfurt (`regions` in `vercel.json`).
 
 Das Vercel-Projekt muss der Besitzer des Repositorys anlegen, solange es zu einem persönlichen GitHub-Konto gehört. Das Repository ist öffentlich. Würde es wieder privat, veröffentlicht Vercel im Hobby-Tarif nur Commits des Besitzers.
 
