@@ -136,13 +136,14 @@ export function Calendar({ agents }: { agents: Agent[] }) {
         locale={german}
         initialView="dayGridMonth"
         headerToolbar={false}
-        height="auto"
-        fixedWeekCount={false}
+        // The same height for every month, otherwise the page jumps when switching.
+        height="clamp(520px, 80vw, 800px)"
+        expandRows
         eventDisplay="block"
         displayEventEnd
         eventInnerClass="event-inner"
         eventTimeFormat={{ hour: '2-digit', minute: '2-digit' }}
-        dayMaxEvents={3}
+        dayMaxEvents
         moreLinkClick={({ date }) => showDay(date)}
         // The days are links, so the keyboard reaches them as well.
         navLinks

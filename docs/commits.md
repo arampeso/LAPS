@@ -241,3 +241,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Oben rechts wechselt ein Knopf zwischen heller und dunkler Darstellung. In den Einstellungen gibt es dazu die Auswahl „Automatisch“, „Hell“ und „Dunkel“. Bei Umschaltern dieser Art, auch beim Eintragen im Kalender, ist die gewählte Option deutlicher zu erkennen.
 
 **Warum so:** Der Projektinhaber möchte die Darstellung für die ganze Web-App wählen können. Bisher entschied allein das Gerät, das bleibt als „Automatisch“ der Standard. Die Farben gab es schon in beiden Varianten, deshalb genügt ein Merkmal am obersten Element der Seite. Die Auswahl liegt im Browser und gilt nur dort, dafür bleibt die Datenbank gleich. `public/theme.js` lädt sie, bevor die Seite gezeichnet wird, damit nicht kurz die falsche Farbe aufblitzt. Es ist eine eigene Datei, weil die Content-Security-Policy keine Skripte direkt in der Seite erlaubt.
+
+## 2026-12-28: fix(kalender): Seite springt beim Blättern nicht mehr
+
+**Was:** Der Kalender ist in jedem Monat gleich hoch und zeigt immer sechs Wochen. An vollen Tagen erscheinen so viele Einträge, wie in das Kästchen passen, der Rest steht hinter „+ weitere“. Die Scrollbar am Seitenrand ist in der ganzen App ausgeblendet. Auf dem Handy steht der Monatsname in einer eigenen Zeile.
+
+**Warum so:** Bisher hing die Höhe von der Zahl der Wochen und der Termine ab. Beim Blättern wurde die Seite deshalb länger oder kürzer, die Knöpfe sprangen, und die Scrollbar kam und ging. Eine feste Höhe behebt die Ursache. Den Projektinhaber störte die Scrollbar auch selbst. Scrollen mit Mausrad, Trackpad und Tastatur geht weiter, nur am Balken ziehen lässt sich nicht mehr. Auf dem Handy verschob die Länge des Monatsnamens die Knöpfe.

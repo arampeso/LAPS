@@ -35,6 +35,11 @@ body,
   height: 100%;
 }
 
+/* The page still scrolls, only without a visible bar that takes up space. */
+html {
+  scrollbar-width: none;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -800,6 +805,13 @@ h2 {
 
 .calendar-head h2 {
   flex: 1 0 auto;
+}
+
+/* On a narrow screen, the length of the month must not move the buttons. */
+@media (max-width: 760px) {
+  .calendar-head h2 {
+    flex-basis: 100%;
+  }
 }
 
 .calendar-head .quiet {
