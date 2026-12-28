@@ -168,6 +168,19 @@ test('chats and keeps the question when the model fails', async () => {
   expect(screen.getByText('Guten Tag')).toBeTruthy()
 })
 
+test('fills in a suggestion, with posts only for agents that may write them', async () => {
+  const max = { ...NOVA, id: 'max', name: 'Max', writes_posts: false }
+  vi.mocked(fetch).mockImplementation(respond(undefined, [NOVA, max]))
+  renderApp('/team/nova')
+  await userEvent.click(await screen.findByRole('button', { name: 'Instagram-Beitrag schreiben' }))
+  const input = screen.getByLabelText<HTMLTextAreaElement>('Deine Nachricht')
+  expect(input.value).toBe('Schreib einen Instagram-Beitrag über ')
+  expect(document.activeElement).toBe(input)
+  await userEvent.click(screen.getByRole('link', { name: 'Max' }))
+  expect(screen.getByRole('button', { name: 'Ideen sammeln' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Instagram-Beitrag schreiben' })).toBeNull()
+})
+
 test('creates an agent', async () => {
   vi.mocked(fetch).mockImplementation(
     respond((path, init) =>

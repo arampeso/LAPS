@@ -1,5 +1,6 @@
 import { Navigate, NavLink, useParams } from 'react-router'
 import { type Agent, updateAgent } from '../api.ts'
+import { agentColor } from '../color.ts'
 import { AgentForm } from '../components/AgentForm.tsx'
 import { AgentPosts } from '../components/AgentPosts.tsx'
 import { Avatar } from '../components/Avatar.tsx'
@@ -37,7 +38,7 @@ export function AgentPage({ agents, onSaved, onDeleted }: Props) {
         <NavLink to={`${path}/einstellungen`}>Anpassen</NavLink>
       </nav>
       {/* Stays in the page while another tab is open, so the conversation is kept. */}
-      <div className="chat" hidden={tab !== undefined}>
+      <div className={`chat ${agentColor(agent)}`} hidden={tab !== undefined}>
         <Chat key={agent.id} agent={agent} />
       </div>
       {tab === 'wissen' && (

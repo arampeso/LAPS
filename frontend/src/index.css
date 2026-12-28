@@ -141,8 +141,7 @@ h2 {
 
 .login label,
 .company-form label,
-.agent-form label,
-.chat-form label {
+.agent-form label {
   font-weight: 600;
 }
 
@@ -151,8 +150,7 @@ h2 {
 .company-form textarea,
 .agent-form input,
 .agent-form textarea,
-.agent-form select,
-.chat-form textarea {
+.agent-form select {
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
@@ -258,7 +256,8 @@ h2 {
 }
 
 .color-0 {
-  background: var(--accent);
+  --agent: var(--accent);
+  background: var(--agent);
 }
 
 /* Entries of the company itself */
@@ -268,23 +267,28 @@ h2 {
 }
 
 .color-1 {
-  background: #ff9d7a;
+  --agent: #ff9d7a;
+  background: var(--agent);
 }
 
 .color-2 {
-  background: #8fc7ff;
+  --agent: #8fc7ff;
+  background: var(--agent);
 }
 
 .color-3 {
-  background: #7fd8b4;
+  --agent: #7fd8b4;
+  background: var(--agent);
 }
 
 .color-4 {
-  background: #c9b2ff;
+  --agent: #c9b2ff;
+  background: var(--agent);
 }
 
 .color-5 {
-  background: #ffa8cb;
+  --agent: #ffa8cb;
+  background: var(--agent);
 }
 
 .sidebar {
@@ -464,18 +468,25 @@ h2 {
 .agent-head {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
 .agent-head .avatar {
-  width: 64px;
-  height: 64px;
-  border-radius: 16px;
-  font-size: 30px;
+  width: 44px;
+  height: 44px;
+}
+
+.agent-head h1 {
+  font-size: 22px;
 }
 
 .agent-head .subtitle {
-  margin-top: 4px;
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
+.agent-head + .tabs {
+  margin-top: -16px;
 }
 
 .tabs {
@@ -502,9 +513,19 @@ h2 {
 
 .chat {
   flex: 1;
+  width: 100%;
+  max-width: 760px;
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 24px;
+  margin: 0 auto;
+  /* The color of the agent is only for the parts inside. */
+  background: none;
+}
+
+/* Before the first message, everything sits together in the middle. */
+.chat:has(.welcome) {
+  justify-content: center;
 }
 
 .details {
@@ -542,8 +563,7 @@ h2 {
 }
 
 .company-form textarea,
-.agent-form textarea,
-.chat-form textarea {
+.agent-form textarea {
   padding: 12px 14px;
   resize: vertical;
 }
@@ -1006,64 +1026,255 @@ h2 {
 /* Chat */
 
 .welcome {
+  position: relative;
+  isolation: isolate;
   display: grid;
+  justify-items: center;
   gap: 8px;
-  max-width: 760px;
-  margin-top: auto;
+  text-align: center;
+}
+
+/* A soft glow in the color of the agent */
+.welcome::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -80px 0 -40px;
+  background: radial-gradient(closest-side, var(--agent), transparent);
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.welcome .avatar {
+  width: 80px;
+  height: 80px;
+  margin-bottom: 12px;
+  border-radius: 24px;
+  font-size: 38px;
 }
 
 .welcome h2 {
-  font-size: 26px;
+  font-size: 30px;
 }
 
 .welcome p {
   color: var(--muted);
 }
 
-/* Without messages, the question sits right below the welcome. */
-.welcome + .messages {
-  flex: 0;
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.suggestions button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.suggestions button:hover {
+  border-color: var(--ink);
 }
 
 .messages {
   flex: 1;
   display: flex;
   flex-direction: column;
+  gap: 20px;
+}
+
+.welcome + .messages {
+  display: none;
+}
+
+.messages > div {
+  max-width: 85%;
+  display: flex;
   gap: 12px;
-  max-width: 760px;
 }
 
 .messages p {
-  max-width: 85%;
-  padding: 12px 16px;
-  border-radius: 10px;
+  padding: 10px 16px;
+  border-radius: 18px;
   white-space: pre-wrap;
 }
 
 .messages .user {
   align-self: flex-end;
-  background: var(--accent);
+}
+
+.messages .user p {
+  border-bottom-right-radius: 6px;
+  background: var(--agent);
   color: var(--on-accent);
 }
 
-.messages .assistant {
-  align-self: flex-start;
+.messages .assistant p {
   border: 1px solid var(--line);
+  border-top-left-radius: 6px;
   background: var(--bg);
 }
 
+.messages .avatar {
+  width: 36px;
+  height: 36px;
+  margin-top: 4px;
+  border-radius: 10px;
+  font-size: 17px;
+}
+
+.messages .typing {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 46px;
+}
+
+.typing i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: typing 1.2s infinite;
+}
+
+.typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing i {
+    animation: none;
+  }
+}
+
+/* Stays in view while the conversation scrolls behind it. */
 .chat-form {
-  max-width: 760px;
+  position: sticky;
+  bottom: 0;
   display: grid;
-  justify-items: start;
   gap: 8px;
+  margin-bottom: -28px;
+  padding-bottom: 12px;
+  background: var(--page);
+}
+
+/* Without messages nothing scrolls behind it, and the glow stays visible. */
+.welcome ~ .chat-form {
+  position: static;
+  background: none;
 }
 
 .chat-form p {
   color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.chat-form [role='alert'] {
+  color: var(--error);
+  font-size: inherit;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 7px;
+  border: 1px solid var(--muted);
+  border-radius: 28px;
+  background: var(--bg);
+}
+
+.composer:focus-within {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.composer textarea {
+  flex: 1;
+  field-sizing: content;
+  max-height: 200px;
+  padding: 8px 0 8px 14px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  resize: none;
+}
+
+.composer textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* Browsers in which the field cannot grow by itself */
+@supports not (field-sizing: content) {
+  .composer textarea {
+    height: 64px;
+  }
+}
+
+.composer button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--agent);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+
+.composer button:disabled {
+  background: var(--side);
+  color: var(--muted);
+  cursor: default;
 }
 
 @media (max-width: 760px) {
+  .welcome .avatar {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 4px;
+    border-radius: 16px;
+    font-size: 26px;
+  }
+
+  .welcome h2 {
+    font-size: 24px;
+  }
+
   .files li {
     grid-template-columns: 1fr;
   }

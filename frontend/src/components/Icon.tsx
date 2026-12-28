@@ -6,6 +6,7 @@ const PATHS = {
   logout: 'M14 4H5v16h9M10 12h11M17 8l4 4-4 4',
   delete: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
   add: 'M12 5v14M5 12h14',
+  send: 'M12 19V5M6 11l6-6 6 6',
 }
 
 /** Only decoration, so the text or label next to it has to say what it means. */
