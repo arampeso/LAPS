@@ -25,11 +25,13 @@ Diese Regeln gelten für jede Änderung am Code. Sie ergänzen die [CLAUDE.md](C
 - Vorhandene Funktionen und den Stil im Projekt weiterverwenden.
 - Neue Pakete nur nach Rückfrage einbauen.
 - Was mehrfach gebraucht wird, kommt in eine gemeinsame Funktion.
-- Namen sagen, was gemeint ist, also `total_price` statt `z`. Namen im Code sind englisch wie bisher.
+- Namen sagen, was gemeint ist, also `gesamtpreis` statt `z`.
+- Neuer Code ist auf Deutsch: Namen von Variablen, Funktionen, Klassen und Dateien sowie alle Kommentare. Umlaute in Namen werden zu `ae`, `oe`, `ue` und `ss`.
+- Englisch bleiben Schlüsselwörter der Sprache, Namen aus Bibliotheken und Schnittstellen sowie vorhandene Namen. Diese nicht nebenbei umbenennen.
 - Einheitlich schreiben: in Python `snake_case`, in TypeScript `camelCase`, Klassen und React-Bausteine in `PascalCase`.
 - Code sauber einrücken. Im Backend erledigt das `uv run ruff format .`.
 - Eine Funktion erledigt eine Aufgabe, bleibt kurz und ist wenig verschachtelt.
-- Zahlen mit besonderer Bedeutung bekommen einen Namen, z. B. `TAX_RATE = 0.19`.
+- Zahlen mit besonderer Bedeutung bekommen einen Namen, z. B. `STEUERSATZ = 0.19`.
 - Kommentare erklären das Warum, nicht das Was.
 - Fehler nie verschlucken, sondern abfangen und verständlich anzeigen. Bei falschen Eingaben stürzt nichts ab.
 
@@ -41,7 +43,7 @@ Diese Regeln gelten für jede Änderung am Code. Sie ergänzen die [CLAUDE.md](C
 
 ## Dokumentation im Code (Pflicht)
 
-Jede neue oder geänderte Datei und Funktion bekommt eine Beschreibung in Doxygen-Schreibweise, auf Englisch wie die Kommentare bisher:
+Jede neue oder geänderte Datei und Funktion bekommt eine Beschreibung in Doxygen-Schreibweise, auf Deutsch:
 
 - Datei: `@file` und `@brief`.
 - Funktion: `@brief`, dazu `@param`, `@return` und `@throws`, soweit es Parameter, Rückgabewert und mögliche Fehler gibt.
@@ -50,19 +52,19 @@ In TypeScript steht sie in `/** … */` darüber, in Python als Docstring:
 
 ```ts
 /**
- * @brief Adds the tax to a net price.
- * @param netPrice Price without tax in euros.
- * @return Price including tax in euros.
+ * @brief Schlägt die Steuer auf einen Nettopreis auf.
+ * @param nettopreis Preis ohne Steuer in Euro.
+ * @return Preis mit Steuer in Euro.
  */
 ```
 
 ```python
-def add_tax(net_price: float) -> float:
-    """@brief Adds the tax to a net price.
+def schlage_steuer_auf(nettopreis: float) -> float:
+    """@brief Schlägt die Steuer auf einen Nettopreis auf.
 
-    @param net_price Price without tax in euros.
-    @return Price including tax in euros.
-    @throws ValueError If the price is negative.
+    @param nettopreis Preis ohne Steuer in Euro.
+    @return Preis mit Steuer in Euro.
+    @throws ValueError Wenn der Preis negativ ist.
     """
 ```
 
