@@ -271,3 +271,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Die `programmierregeln.md` enthält jetzt auch die 5 goldenen Regeln und Regeln zu Namen, Schreibweise, doppeltem Code, festen Zahlen, Modulen, kleinen Dateien und Tests. Neu ist die Pflicht, jede neue oder geänderte Datei und Funktion in Doxygen-Schreibweise zu beschreiben. Am Code der App ändert sich nichts.
 
 **Warum so:** Der Projektinhaber hat die Regeln vorgegeben. Sie sind mit den vorhandenen zusammengeführt, damit nichts doppelt dasteht. Die Beispiele waren in C++, das Projekt nutzt TypeScript und Python, deshalb zeigen die Regeln die Schreibweise dafür. Bestehender Code wird erst ergänzt, wenn er ohnehin geändert wird, damit kein großer Umbau ohne Nutzen für die App entsteht. Funktionen mit `@tool` sind ausgenommen, weil ihr Docstring an das KI-Modell geht und eine andere Form dessen Verhalten ändern könnte.
+
+## 2026-12-29: docs: Neuen Code auf Deutsch schreiben
+
+**Was:** Die `programmierregeln.md` verlangt in neuem Code deutsche Namen und Kommentare, auch in Doxygen-Schreibweise. Die Beispiele sind angepasst. Am Code der App ändert sich nichts.
+
+**Warum so:** Der Projektinhaber möchte alles auf Deutsch lesen. Umlaute in Namen werden umschrieben, damit es mit Werkzeugen und Dateinamen keine Probleme gibt. Schlüsselwörter und Namen aus Bibliotheken lassen sich nicht übersetzen. Vorhandene Namen bleiben vorerst englisch, denn ein Umbenennen betrifft auch Datenbank und Schnittstellen und braucht eine eigene Entscheidung. Bis dahin stehen englische und deutsche Namen nebeneinander.
