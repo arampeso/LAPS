@@ -100,7 +100,7 @@ export function NewPost({ agent, onClose, onSaved }: Props) {
           <h2>Neuer Beitrag</h2>
           {connections?.length === 0 && (
             <p>
-              Verbinde zuerst in den <Link to="/einstellungen">Einstellungen</Link> ein
+              Verbinde zuerst in den <Link to="/einstellungen/plattformen">Einstellungen unter Plattformen</Link> ein
               Instagram-Konto.
             </p>
           )}

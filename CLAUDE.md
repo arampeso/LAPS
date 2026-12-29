@@ -28,6 +28,7 @@ Start, Prüfbefehle und Zugänge stehen in `docs/entwicklung.md`.
 - Vor jedem Commit alle Prüfungen aus `docs/entwicklung.md` ausführen.
 - Das Repository ist öffentlich: Keine Schlüssel, Passwörter oder privaten Daten einchecken.
 - Was Firmen selbst einrichten, gehört auf die Webseite, nicht ins Backend oder zu Vercel.
+- Neue Frontend-Bausteine möglichst zusammen mit ihren Abhängigkeiten jeweils in einem eigenen Ordner unter `frontend/node_modules/` installieren. Wenn npm diese Aufteilung nicht unterstützt, die von npm erstellte Struktur beibehalten.
 
 ## Dokumentation bei jedem Commit
 

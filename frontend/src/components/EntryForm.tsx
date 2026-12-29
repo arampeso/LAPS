@@ -328,7 +328,7 @@ export function EntryForm(props: Props) {
             ` Soll ${agent.name} Beiträge schreiben, schalte das unter „Anpassen“ ein.`}
           {canPost &&
             connections?.length === 0 &&
-            ' Für Beiträge verbinde in den Einstellungen ein Instagram-Konto.'}
+            ' Für Beiträge verbinde unter „Einstellungen → Plattformen“ ein Instagram-Konto.'}
         </p>
       )}
       {error && <p role="alert">{error}</p>}

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LAPS · WhatsApp-Status</title>
+<style>
+body{font:17px/1.5 system-ui;margin:0 auto;padding:20px;max-width:480px;color:#101418}
+strong{background:#ffd84a;padding:5px 12px;border-radius:6px}
+h1{font-size:26px}img,video,textarea{width:100%;border-radius:10px;box-sizing:border-box}
+textarea{font:inherit;padding:12px}img,video{max-height:46vh;object-fit:contain}
+button,a{display:block;text-align:center;background:#101418;color:white;text-decoration:none;
+padding:12px;width:100%;box-sizing:border-box;border:0;border-radius:8px;font:inherit;margin:10px 0}
+[hidden]{display:none}
+</style>
+<strong>LAPS</strong>
+<h1>WhatsApp-Status</h1>
+<p id="info" role="status">Beitrag wird geladen …</p>
+<main hidden>
+<img hidden alt="Statusbild">
+<video hidden controls playsinline></video>
+<a hidden>Bild speichern</a>
+<textarea hidden readonly rows="4" aria-label="Status-Text"></textarea>
+<button id="copy" hidden>Text kopieren</button>
+<button id="share" hidden>Teilen-Menü öffnen</button>
+<p>Öffne WhatsApp → Aktuelles → Mein Status. Wähle dein Bild oder Video oder erstelle einen Textstatus. Füge den Text ein und bestätige die Veröffentlichung.</p>
+<small>Speichere den Beitrag vor dem Schließen. Der QR-Code ist nur einmal gültig.</small>
+</main>
+<script>
+const token = location.hash.slice(1)
+history.replaceState(null, '', '/')
+const info = document.querySelector('#info')
+async function load() {
+  const response = await fetch('/draft', { method: 'POST', body: token })
+  if (!response.ok) throw Error()
+  const draft = await response.json()
+  const payload = {}
+  if (draft.media) {
+    const video = draft.media.startsWith('data:video/mp4;')
+    const img = document.querySelector(video ? 'video' : 'img')
+    const link = document.querySelector('a')
+    const blob = await (await fetch(draft.media)).blob()
+    link.textContent = video ? 'Video speichern' : 'Bild speichern'
+    link.download = video ? 'status.mp4' : blob.type === 'image/png' ? 'status.png' : 'status.jpg'
+    img.src = link.href = URL.createObjectURL(blob)
+    img.hidden = link.hidden = false
+    payload.files = [new File([blob], link.download, {type: blob.type})]
+  }
+  if (draft.text) {
+    const field = document.querySelector('textarea')
+    const copy = document.querySelector('#copy')
+    field.value = draft.text
+    field.hidden = copy.hidden = false
+    if (!draft.media || draft.includeText) payload.text = draft.text
+    copy.onclick = async () => {
+      field.focus()
+      field.select()
+      try {
+        if (navigator.clipboard) await navigator.clipboard.writeText(field.value)
+        else if (!document.execCommand('copy')) throw Error()
+        info.textContent = 'Text kopiert.'
+      } catch { info.textContent = 'Halte den markierten Text gedrückt und wähle „Kopieren“.' }
+    }
+  }
+  const share = document.querySelector('#share')
+  if (navigator.share && navigator.canShare?.(payload)) {
+    share.hidden = false
+    share.onclick = async () => {
+      try { await navigator.share(payload) }
+      catch { info.textContent = 'Teilen abgebrochen oder nicht verfügbar.' }
+    }
+  }
+  document.querySelector('main').hidden = false
+  info.textContent = 'Beitrag empfangen. Speichere die Datei oder kopiere den Text für WhatsApp.'
+}
+load().catch(() => { info.textContent = 'Übertragung nicht möglich. Erstelle am PC einen neuen QR-Code.' })
+</script>
+</html>

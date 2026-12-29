@@ -24,6 +24,20 @@ class Settings(BaseSettings):
     meta_app_secret: SecretStr = SecretStr("")
     meta_config_id: str = ""
 
+    # Enable only after the platform_accounts migration.
+    platform_accounts_enabled: bool = False
+    platform_origin: str = ""
+    facebook_client_id: str = ""
+    facebook_client_secret: SecretStr = SecretStr("")
+    linkedin_client_id: str = ""
+    linkedin_client_secret: SecretStr = SecretStr("")
+    google_client_id: str = ""
+    google_client_secret: SecretStr = SecretStr("")
+    tiktok_client_id: str = ""
+    tiktok_client_secret: SecretStr = SecretStr("")
+    threads_client_id: str = ""
+    threads_client_secret: SecretStr = SecretStr("")
+
     # Makes the files searchable by meaning. Without a key, files are only searched by words.
     embedding_api_key: SecretStr = SecretStr("")
     embedding_base_url: str = "https://api.mistral.ai/v1"

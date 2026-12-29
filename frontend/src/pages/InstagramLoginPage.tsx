@@ -26,7 +26,7 @@ export function InstagramLoginPage() {
     )
   }, [code, state])
 
-  if (!code && !error) return <Navigate to="/einstellungen" replace />
+  if (!code && !error) return <Navigate to="/einstellungen/plattformen" replace />
   return (
     <section className="connections">
       <h1>Instagram</h1>
@@ -38,7 +38,7 @@ export function InstagramLoginPage() {
       ) : (
         <p role="status">{connected ? 'Dein Konto ist verbunden.' : 'Wird verbunden …'}</p>
       )}
-      {(connected || error) && <Link to="/einstellungen">Zu den Einstellungen</Link>}
+      {(connected || error) && <Link to="/einstellungen/plattformen">Zu den Plattformen</Link>}
     </section>
   )
 }

@@ -1,4 +1,5 @@
 const PATHS = {
+  view: 'M3 4h18v16H3ZM3 9h18M9 9v11',
   company: 'M4 21V5l9-2v18M13 9h7v12M2 21h20M7.5 8.5h2M7.5 12.5h2M7.5 16.5h2M16 13h1.5M16 17h1.5',
   knowledge: 'M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2Zm0 0v14',
   settings:

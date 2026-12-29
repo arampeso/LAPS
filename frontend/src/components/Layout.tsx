@@ -57,6 +57,10 @@ export function Layout({ agents, user, onLogout }: Props) {
             <Icon name="knowledge" />
             Wissen
           </NavLink>
+          <NavLink to="/araz">
+            <Icon name="view" />
+            Araz-Ansicht
+          </NavLink>
         </nav>
         <button className="logout" onClick={onLogout}>
           <Icon name="logout" />

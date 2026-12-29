@@ -33,6 +33,7 @@ function respond(handler?: Handler, agents: object[] = []) {
     const path = String(input)
     const answer = handler?.(path, init)
     if (answer) return answer
+    if (path === '/api/platforms') return Response.json({ available: [], accounts: [] })
     return Response.json(path === '/api/me' ? PROFILE : path === '/api/agents' ? agents : [])
   }
 }
@@ -98,6 +99,86 @@ test.each([
   await submitLogin()
   expect((await screen.findByRole('alert')).textContent).toContain(message)
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Anmelden' }).disabled).toBe(false)
+})
+
+test('switches chart types and example years on the Araz page', async () => {
+  renderApp()
+  await userEvent.click(await screen.findByRole('link', { name: 'Araz-Ansicht' }))
+  await screen.findByRole('heading', { name: 'Araz-Ansicht' }, { timeout: 4000 })
+  const types = ['Linie', 'Balken', 'Fläche', 'Radar', 'Trichter', 'Kreis', 'Querbalken',
+    'Radial', 'Stufen', 'Punkte', 'Kombi', 'Treemap', 'Gruppiert', 'Gestapelt', 'Schichten',
+    'Kumuliert', 'Tacho', 'Ring']
+  for (const kind of types) {
+    await userEvent.click(screen.getByRole('button', { name: kind }))
+    expect(screen.getByRole('group', { name: new RegExp(kind) }).querySelector('svg')).toBeTruthy()
+  }
+  expect(screen.getByText('407')).toBeTruthy()
+  await userEvent.selectOptions(screen.getByLabelText('Beispieljahr'), '0')
+  expect(screen.getByText('357')).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Tacho' }))
+  expect(screen.getByText('79 %')).toBeTruthy()
+  await userEvent.selectOptions(screen.getByLabelText('Beispieljahr'), '1')
+  expect(screen.getByText('91 %')).toBeTruthy()
+})
+
+test('keeps the WhatsApp draft across tabs and offers copying without native sharing', async () => {
+  renderApp()
+  await userEvent.click(await screen.findByRole('link', { name: 'Araz-Ansicht' }))
+  await userEvent.click(await screen.findByRole('link', { name: 'WhatsApp' }, { timeout: 4000 }))
+  await userEvent.type(screen.getByLabelText('Status-Text'), 'Test')
+  await userEvent.click(screen.getByRole('link', { name: 'Diagramme' }))
+  await userEvent.click(screen.getByRole('link', { name: 'WhatsApp' }))
+  expect(screen.getByDisplayValue('Test')).toBeTruthy()
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Teilen-Menü öffnen' }).disabled).toBe(true)
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Text kopieren' }).disabled).toBe(false)
+  const transfer = vi.fn().mockResolvedValue(Response.json({ id: 'test', modules: [[true]] }))
+  vi.stubGlobal('fetch', transfer)
+  await userEvent.click(screen.getByRole('button', { name: 'QR-Code erstellen' }))
+  expect(await screen.findByRole('img', { name: /QR-Code/ })).toBeTruthy()
+  expect(transfer).toHaveBeenCalledWith('/__phone', expect.objectContaining({
+    body: JSON.stringify({ text: 'Test', includeText: true }),
+  }))
+  await userEvent.type(screen.getByLabelText('Status-Text'), '!')
+  expect(screen.queryByRole('img', { name: /QR-Code/ })).toBeNull()
+  expect(transfer).toHaveBeenLastCalledWith('/__phone', expect.objectContaining({
+    body: JSON.stringify({ cancel: 'test' }),
+  }))
+})
+
+test('opens native sharing only on request and respects the caption setting', async () => {
+  const share = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { share, canShare: () => true }))
+  class TestURL extends URL {
+    static createObjectURL = () => 'blob:test'
+    static revokeObjectURL = () => {}
+  }
+  vi.stubGlobal('URL', TestURL)
+  renderApp()
+  await userEvent.click(await screen.findByRole('link', { name: 'Araz-Ansicht' }))
+  await userEvent.click(await screen.findByRole('link', { name: 'WhatsApp' }, { timeout: 4000 }))
+  const file = new File(['image'], 'bild.png', { type: 'image/png' })
+  const picker = screen.getByLabelText(/Bild oder Video auswählen/)
+  await userEvent.upload(picker, file)
+  await userEvent.type(screen.getByLabelText('Status-Text'), 'Test')
+  expect(share).not.toHaveBeenCalled()
+  const button = screen.getByRole('button', { name: 'Teilen-Menü öffnen' })
+  await userEvent.click(button)
+  expect(share).toHaveBeenLastCalledWith({ files: [file], text: 'Test' })
+  await userEvent.click(screen.getByRole('checkbox', { name: /Text zusammen/ }))
+  await userEvent.click(button)
+  expect(share).toHaveBeenLastCalledWith({ files: [file] })
+  const video = new File(['video'], 'status.mp4', { type: 'video/mp4' })
+  await userEvent.upload(picker, video)
+  expect(screen.getByLabelText('Videovorschau')).toBeTruthy()
+  await userEvent.click(button)
+  expect(share).toHaveBeenLastCalledWith({ files: [video] })
+  await userEvent.click(screen.getByRole('checkbox', { name: /Text zusammen/ }))
+  await userEvent.click(button)
+  expect(share).toHaveBeenLastCalledWith({ files: [video], text: 'Test' })
+  await userEvent.click(screen.getByRole('button', { name: 'Video entfernen' }))
+  await userEvent.click(button)
+  expect(share).toHaveBeenLastCalledWith({ text: 'Test' })
+  localStorage.removeItem('whatsapp.includeText')
 })
 
 test('navigates between pages and logs out', async () => {
@@ -368,11 +449,68 @@ test('leads to the login of Instagram', async () => {
     }),
   )
   renderApp('/einstellungen')
+  const platforms = await screen.findByRole('link', { name: 'Plattformen' })
+  expect(screen.queryByRole('heading', { name: 'Instagram' })).toBeNull()
+  await userEvent.click(platforms)
+  expect(await screen.findByRole('heading', { name: 'Instagram' })).toBeTruthy()
+  await userEvent.click(screen.getByRole('link', { name: 'Allgemein' }))
+  expect(screen.queryByRole('heading', { name: 'Instagram' })).toBeNull()
+  await userEvent.click(platforms)
   await userEvent.click(await screen.findByRole('button', { name: 'Mit Instagram verbinden' }))
   expect(sentBody('POST')).toEqual({
     redirect_uri: 'https://laps.example/einstellungen/instagram',
   })
   expect(assign).toHaveBeenCalledWith('https://www.facebook.com/v27.0/dialog/oauth?x')
+})
+
+test('shows missing configuration and keeps WhatsApp manual', async () => {
+  renderApp('/einstellungen/plattformen')
+  expect(await screen.findAllByText('Noch nicht eingerichtet')).toHaveLength(7)
+  const buttons = screen.getAllByRole<HTMLButtonElement>('button', { name: /^Mit .* verbinden$/ })
+  expect(buttons).toHaveLength(8)
+  expect(buttons.filter(button => button.disabled)).toHaveLength(7)
+  expect(screen.getAllByRole('button', { name: /verbinden$/ }).filter(
+    button => button.textContent === 'Verbinden',
+  )).toHaveLength(7)
+  expect(screen.getByRole('link', { name: 'Status vorbereiten' }).getAttribute('href')).toBe('/araz/whatsapp')
+  expect(screen.queryByRole('checkbox')).toBeNull()
+})
+
+test('disconnects an account only after confirmation', async () => {
+  let connected = true
+  vi.mocked(fetch).mockImplementation(respond((path, init) => {
+    if (path === '/api/platforms') return Response.json({
+      available: ['facebook'],
+      accounts: connected ? [{ id: 'page', account_name: 'Beispiel', platform: 'facebook' }] : [],
+    })
+    if (path === '/api/platforms/page' && init?.method === 'DELETE') {
+      connected = false
+      return new Response(null, { status: 204 })
+    }
+  }))
+  vi.stubGlobal('confirm', vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true))
+  renderApp('/einstellungen/plattformen')
+  const remove = await screen.findByRole('button', { name: 'Beispiel trennen' })
+  await userEvent.click(remove)
+  expect(connected).toBe(true)
+  await userEvent.click(remove)
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Beispiel trennen' })).toBeNull())
+  expect(connected).toBe(false)
+  expect(screen.getByRole('button', { name: 'Mit Facebook verbinden' })).toBeTruthy()
+})
+
+test('accepts a matching platform login and returns to settings', async () => {
+  sessionStorage.setItem('platform-login:linkedin', 'session')
+  renderApp('/einstellungen/plattformen/linkedin?state=session&code=abc')
+  expect(await screen.findByText('Weitere Plattformen')).toBeTruthy()
+  expect(sentBody('POST')).toEqual({ code: 'abc', state: 'session' })
+  expect(sessionStorage.getItem('platform-login:linkedin')).toBeNull()
+})
+
+test('rejects unsolicited platform callbacks', async () => {
+  renderApp('/einstellungen/plattformen/linkedin?state=foreign&code=abc')
+  expect((await screen.findByRole('alert')).textContent).toContain('ungültig')
+  expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
 })
 
 test('finishes the login of Instagram once', async () => {
@@ -389,6 +527,7 @@ test('finishes the login of Instagram once', async () => {
     </StrictMode>,
   )
   expect(await screen.findByText('Dein Konto ist verbunden.')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Zu den Plattformen' }).getAttribute('href')).toBe('/einstellungen/plattformen')
   expect(sentBody('POST')).toEqual({ code: 'abc', state: 'xyz' })
   const calls = vi.mocked(fetch).mock.calls
   expect(calls.filter(([path]) => path === '/api/connections/instagram')).toHaveLength(1)

@@ -67,7 +67,7 @@ export function AgentPosts({ agent }: { agent: Agent }) {
           Noch keine Beiträge. Schreib selbst einen oder bitte {agent.name} im Chat darum, zum
           Beispiel: „Schreib einen Instagram-Beitrag über unsere neuen Öffnungszeiten.“ Dafür
           muss in den{' '}
-          <Link to="/einstellungen">Einstellungen</Link> ein Instagram-Konto verbunden sein.
+          <Link to="/einstellungen/plattformen">Einstellungen unter Plattformen</Link> ein Instagram-Konto verbunden sein.
         </p>
       )}
       {posts && posts.length > 0 && (

@@ -1,0 +1,145 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { type Platform, PlatformLogo } from './PlatformLogo.tsx'
+import {
+  type Platforms, connectTelegram, disconnectPlatform, fetchPlatforms, startPlatformLogin,
+} from '../api.ts'
+
+const names = {
+  facebook: 'Facebook',
+  linkedin: 'LinkedIn',
+  google: 'Google Unternehmensprofil',
+  tiktok: 'TikTok',
+  youtube: 'YouTube',
+  threads: 'Threads',
+  telegram: 'Telegram',
+} satisfies Record<Exclude<Platform, 'instagram' | 'whatsapp'>, string>
+
+export function PlatformAccounts() {
+  const [data, setData] = useState<Platforms>()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [telegram, setTelegram] = useState(false)
+
+  async function run(action?: () => Promise<void>) {
+    setBusy(true)
+    setError('')
+    try {
+      await action?.()
+      setData(await fetchPlatforms())
+    } catch (reason) {
+      setError((reason as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    let active = true
+    fetchPlatforms().then(
+      result => { if (active) setData(result) },
+      (reason: Error) => { if (active) setError(reason.message) },
+    )
+    return () => { active = false }
+  }, [])
+
+  async function connect(platform: string) {
+    if (platform === 'telegram') {
+      setTelegram(!telegram)
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const { url, state } = await startPlatformLogin(platform)
+      sessionStorage.setItem('platform-login:' + platform, state)
+      window.location.assign(url)
+    } catch (reason) {
+      setError((reason as Error).message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="platform-accounts">
+      <h2>Weitere Plattformen</h2>
+      <p>Die Verbindung gilt für die ganze Firma. Beiträge lassen sich bisher nur über Instagram automatisch veröffentlichen.</p>
+      {error && (
+        <div>
+          <p role="alert">{error}</p>
+          <button className="button quiet" onClick={() => void run()}>Erneut laden</button>
+        </div>
+      )}
+      {!data && !error && <p role="status">Konten werden geladen …</p>}
+      {data && (Object.keys(names) as (keyof typeof names)[]).map(platform => {
+        const name = names[platform]
+        const available = data.available.includes(platform)
+        const accounts = data.accounts.filter(account => account.platform === platform)
+        return (
+          <article key={platform}>
+            <header>
+              <div className="platform-name">
+                <PlatformLogo platform={platform} />
+                <div>
+                  <strong>{name}</strong>
+                  {!available && <small id={platform + '-setup'}>Noch nicht eingerichtet</small>}
+                </div>
+              </div>
+              <button
+                className="button platform-connect"
+                disabled={!available || busy}
+                aria-label={platform === 'telegram' && telegram ? 'Abbrechen' : 'Mit ' + name + ' verbinden'}
+                aria-describedby={available ? undefined : platform + '-setup'}
+                onClick={() => void connect(platform)}
+              >
+                {platform === 'telegram' && telegram ? 'Abbrechen' : 'Verbinden'}
+              </button>
+            </header>
+            {platform === 'facebook' && available && <small>Alle von dir freigegebenen Seiten werden übernommen.</small>}
+            {platform === 'google' && available && <small>Alle zurückgegebenen Profilkonten werden übernommen.</small>}
+            {platform === 'linkedin' && available && <small>Verbindet dein persönliches LinkedIn-Profil.</small>}
+            {platform === 'telegram' && available && telegram && (
+              <form onSubmit={event => {
+                event.preventDefault()
+                const fields = new FormData(event.currentTarget)
+                void run(async () => {
+                  await connectTelegram(String(fields.get('bot')).trim(), String(fields.get('channel')).trim())
+                  setTelegram(false)
+                })
+              }}>
+                <p>Füge den Bot als Administrator deines Kanals mit dem Recht zum Veröffentlichen hinzu.</p>
+                <label>Bot-Token<input name="bot" type="password" autoComplete="off" required /></label>
+                <label>Kanalname oder Kanal-ID<input name="channel" placeholder="@meinKanal" required /></label>
+                <button className="button" disabled={busy}>Kanal prüfen und verbinden</button>
+              </form>
+            )}
+            {accounts.map(account => (
+              <div key={account.id} className="account-row">
+                <span>{account.account_name} · {account.expires_at && Date.parse(account.expires_at) <= Date.now()
+                  ? 'Zugang abgelaufen' : 'In LAPS hinterlegt'}</span>
+                <button className="button quiet" disabled={busy}
+                  aria-label={account.account_name + ' trennen'}
+                  onClick={() => {
+                    if (window.confirm(`„${account.account_name}“ für die ganze Firma aus LAPS entfernen? Die Berechtigung beim Anbieter bleibt bestehen.`)) {
+                      void run(() => disconnectPlatform(account.id))
+                    }
+                  }}>
+                  Trennen
+                </button>
+              </div>
+            ))}
+          </article>
+        )
+      })}
+      <article>
+        <header>
+          <strong className="platform-name">
+            <PlatformLogo platform="whatsapp" />WhatsApp-Status (manuell)
+          </strong>
+          <Link to="/araz/whatsapp">Status vorbereiten</Link>
+        </header>
+        <small>Keine Kontoverbindung erforderlich. Du bestätigst jeden Status in WhatsApp.</small>
+      </article>
+    </section>
+  )
+}

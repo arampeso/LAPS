@@ -253,3 +253,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Unter „Beiträge“ gibt es bei jedem KI-Mitarbeiter den Knopf „Neuer Beitrag“. Man fügt ein Bild hinzu, schreibt den Text selbst und veröffentlicht nach einer Rückfrage sofort auf Instagram oder speichert einen Entwurf. Neu ist dafür `POST /api/agents/{id}/drafts`. Die Datenbank bleibt gleich.
 
 **Warum so:** Der Projektinhaber möchte auch ohne KI posten und so die Anbindung an Instagram kostenlos testen. Bisher konnte nur die KI einen Entwurf anlegen. Bild hochladen und Veröffentlichen gab es schon und werden wiederverwendet. Der Schalter „Darf Beiträge für Instagram schreiben“ gilt nur für die KI, deshalb geht der Knopf auch, wenn er aus ist. Klappt das Hochladen oder Veröffentlichen nicht, bleibt der Beitrag in der Liste und die Seite nennt den Grund. Offen: Test mit einem echten Konto.
+
+## 2026-12-29: feat(plattformen): Kontoverwaltung und Araz-Testansicht ergänzen
+
+**Was:** Die Einstellungen trennen allgemeine Angaben und Plattformen. Neben Instagram sind sieben weitere Anbindungen mit eigener SQL-Migration vorbereitet. Die Araz-Ansicht zeigt 18 Diagrammvarianten mit Recharts und ermöglicht manuelles Teilen von Text, Bildern und Videos für WhatsApp. Die QR-Übergabe im WLAN gibt es nur lokal.
+
+**Warum so:** Firmen können ihre Zugänge getrennt von der bestehenden Instagram-Veröffentlichung verwalten. Die neuen Anbindungen bleiben bis zur Migration und Einrichtung deaktiviert. Die Testansicht ermöglicht das Ausprobieren mit Beispieldaten. Die Anmeldungen wurden mit simulierten Anbieterantworten geprüft. Tests mit echten Konten und einem Smartphone stehen noch aus.

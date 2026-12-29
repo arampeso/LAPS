@@ -235,6 +235,31 @@ export function deleteDocument(id: string): Promise<void> {
   return request(`/api/documents/${id}`, 'DELETE')
 }
 
+export interface Platforms {
+  available: string[]
+  accounts: { id: string; platform: string; account_name: string; expires_at: string | null }[]
+}
+
+export function fetchPlatforms(): Promise<Platforms> {
+  return request('/api/platforms')
+}
+
+export function startPlatformLogin(platform: string): Promise<{ url: string; state: string }> {
+  return request(`/api/platforms/${platform}/login`, 'POST')
+}
+
+export function finishPlatformLogin(platform: string, code: string, state: string): Promise<void> {
+  return request(`/api/platforms/${platform}/finish`, 'POST', { code, state })
+}
+
+export function connectTelegram(bot: string, channel: string): Promise<void> {
+  return request('/api/platforms/telegram', 'POST', { bot, channel })
+}
+
+export function disconnectPlatform(id: string): Promise<void> {
+  return request(`/api/platforms/${id}`, 'DELETE')
+}
+
 export function fetchConnections(): Promise<Connection[]> {
   return request('/api/connections')
 }

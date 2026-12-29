@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { phoneTransfer } from './dev/phoneTransfer.ts'
 
 // Uploaded files are drawn on the website. Even if one of them contains a script, the browser
 // does not run it. Only for the build, because the development server needs such scripts.
@@ -19,7 +20,7 @@ const contentPolicy = {
 }
 
 export default defineConfig({
-  plugins: [react(), contentPolicy],
+  plugins: [react(), contentPolicy, phoneTransfer()],
   server: { proxy: { '/api': 'http://localhost:8000' } },
   test: { environment: 'jsdom' },
 })

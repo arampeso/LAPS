@@ -18,8 +18,10 @@
     "docx-preview": "^0.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-is": "^19.3.1",
     "react-router": "^8.5.5",
     "read-excel-file": "^9.3.32",
+    "recharts": "^3.11.3",
     "temporal-polyfill": "^1.0.9"
   },
   "devDependencies": {

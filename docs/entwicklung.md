@@ -103,6 +103,28 @@ Bis Meta die App geprüft hat (**Advanced Access** für jede Berechtigung der Ko
 
 Die Zugangsschlüssel liegen verschlüsselt in `connections`, Bilder im privaten Bucket `post-images`. Ein Schlüssel läuft nicht ab, wenn die Konfiguration das so festlegt. Entfernt die Firma die App aus ihrem Portfolio, meldet LAPS das beim Veröffentlichen, und sie verbindet das Konto neu. Instagram bekommt für ein Bild einen Link, der nach einer Stunde abläuft. Antwortet Instagram beim Veröffentlichen nicht eindeutig, bleibt der Beitrag auf „Unklar“ und wird nicht erneut gesendet, damit nichts doppelt erscheint.
 
+### Weitere Plattformen verbinden
+
+Unter **Einstellungen → Plattformen** verwaltet eine Firma ihre Konten. Instagram behält seine bisherigen Tabellen und Anmeldeadressen. Die weiteren Verbindungen dienen zunächst zur Kontoverwaltung. Automatisches Veröffentlichen und die Erneuerung abgelaufener Zugänge sind dafür noch nicht eingerichtet.
+
+1. Erst nach Freigabe die Migration `20261229090000_platform_accounts.sql` in Supabase ausführen. Bis dahin bleibt `PLATFORM_ACCOUNTS_ENABLED` ausgeschaltet.
+2. Der Betreiber setzt den vorhandenen `SETTINGS_ENCRYPTION_KEY` und `PLATFORM_ORIGIN` (öffentliche HTTPS-Adresse der jeweiligen LAPS-Umgebung ohne Pfad). Für lokale Tests ist auch `http://localhost:5173` möglich, sofern der Anbieter es akzeptiert.
+3. Für jede Anbieter-App die Rücksprungadresse aus `PLATFORM_ORIGIN` und dem Pfad in der Tabelle registrieren. Die App-Zugänge des Betreibers gehören lokal in `backend/.env` und online in die geschützten Servereinstellungen. Keine Zugangsdaten ins Repository schreiben.
+4. Nach der Migration `PLATFORM_ACCOUNTS_ENABLED=true` setzen und den Server neu starten. Anbieter ohne App-Zugänge bleiben deaktiviert.
+
+| Plattform | Rücksprungpfad | Betreiberzugänge | Angeforderter Zugriff |
+| --- | --- | --- | --- |
+| Facebook-Seiten | `/einstellungen/plattformen/facebook` | `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET` | `pages_show_list` |
+| LinkedIn-Profil | `/einstellungen/plattformen/linkedin` | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | `openid profile` |
+| Google Unternehmensprofil | `/einstellungen/plattformen/google` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `business.manage` |
+| YouTube | `/einstellungen/plattformen/youtube` | dieselben Google-Zugänge | `youtube.readonly` |
+| TikTok | `/einstellungen/plattformen/tiktok` | `TIKTOK_CLIENT_ID` (Client Key), `TIKTOK_CLIENT_SECRET` | `user.info.basic` |
+| Threads | `/einstellungen/plattformen/threads` | `THREADS_CLIENT_ID`, `THREADS_CLIENT_SECRET` | `threads_basic` |
+
+Die Anmeldung übernimmt die vom Anbieter auf der ersten Ergebnisseite zurückgegebenen Konten. Bei Google werden Profilkonten und keine einzelnen Standorte gespeichert. Telegram verbindet die Firma direkt mit Bot-Token und Kanalnamen oder Kanal-ID. Der Bot braucht das Recht, im Kanal zu posten. WhatsApp-Status bleibt manuell.
+
+**Trennen** entfernt den gespeicherten Zugang für die Firma aus LAPS. Zum vollständigen Widerruf auch die Freigabe beim Anbieter entfernen. Vor dem produktiven Einsatz jede Verbindung mit einem Testkonto prüfen.
+
 ### Kalender und geplante Beiträge
 
 Unter den Kacheln auf **Unternehmen** steht der Kalender, gezeichnet mit [FullCalendar](https://fullcalendar.io/) (kostenlose Pakete, MIT-Lizenz). Eigene Termine und Vormerkungen für KI-Mitarbeiter liegen mit Anfang und Ende in `events` (ganztägige von Mitternacht bis Mitternacht nach dem letzten Tag), geplante Beiträge in `posts` mit `scheduled_at`. Jede Firma legt eigene Themen mit Farbe an (`topics`), beim Eintragen oder über **Themen**. Ein eigener Termin zeigt die Farbe seines Themas, ohne Thema ist er grau.

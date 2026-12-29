@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { type Connection, deleteConnection, fetchConnections } from '../api.ts'
 import { ConnectInstagram } from './ConnectInstagram.tsx'
+import { PlatformLogo } from './PlatformLogo.tsx'
 
 /** The Instagram accounts of the company. */
 export function Connections() {
@@ -54,7 +55,7 @@ export function Connections() {
 
   return (
     <section className="connections">
-      <h2>Instagram</h2>
+      <h2 className="platform-name"><PlatformLogo platform="instagram" />Instagram</h2>
       <p>
         Verbinde ein Konto einmal für die ganze Firma. Welche KI-Mitarbeiter dafür Beiträge
         schreiben, stellst du bei jedem unter „Anpassen“ ein. Es muss ein professionelles Konto

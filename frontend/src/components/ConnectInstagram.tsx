@@ -19,7 +19,7 @@ export function ConnectInstagram() {
 
   return (
     <>
-      <button className="button" disabled={pending} onClick={handleClick}>
+      <button className="button platform-connect" disabled={pending} onClick={handleClick}>
         Mit Instagram verbinden
       </button>
       {error && <p role="alert">{error}</p>}

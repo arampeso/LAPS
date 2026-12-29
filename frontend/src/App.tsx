@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { type Agent, type CurrentUser, fetchAgents, fetchCurrentUser, logout } from './api.ts'
 import { Layout } from './components/Layout.tsx'
@@ -7,8 +7,15 @@ import { InstagramLoginPage } from './pages/InstagramLoginPage.tsx'
 import { KnowledgePage } from './pages/KnowledgePage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { NewAgentPage } from './pages/NewAgentPage.tsx'
+import { PlatformLoginPage } from './pages/PlatformLoginPage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
 import { TeamPage } from './pages/TeamPage.tsx'
+
+// Load Recharts only when this page is opened.
+const ArazPage = lazy(async () => {
+  const { ArazPage } = await import('./pages/ArazPage.tsx')
+  return { default: ArazPage }
+})
 
 export function App() {
   // undefined: still loading, null: not logged in
@@ -92,8 +99,20 @@ export function App() {
           }
         />
         <Route path="wissen" element={<KnowledgePage />} />
-        <Route path="einstellungen" element={<SettingsPage user={user} onCompanySaved={loadUser} />} />
+        <Route
+          path="araz/:tab?"
+          element={
+            <Suspense fallback="Araz-Ansicht laden …">
+              <ArazPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="einstellungen/plattformen?"
+          element={<SettingsPage user={user} onCompanySaved={loadUser} />}
+        />
         <Route path="einstellungen/instagram" element={<InstagramLoginPage />} />
+        <Route path="einstellungen/plattformen/:platform" element={<PlatformLoginPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
