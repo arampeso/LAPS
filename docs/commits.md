@@ -259,3 +259,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Neu ist `docs/programmierregeln.md` mit Regeln für das Programmieren, die Sicherheit und das Fertigmelden. Die Datei verweist auf die `CLAUDE.md`, und die `CLAUDE.md` bindet sie ein. Am Code der App ändert sich nichts.
 
 **Warum so:** Der Projektinhaber möchte feste Regeln, nach denen Claude Code programmiert. Eine eigene Datei hält die `CLAUDE.md` kurz. Eingebunden ist sie mit `@docs/programmierregeln.md`, weil Claude Code nur so die Regeln bei jedem Start von selbst liest. Was schon in der `CLAUDE.md` steht, wird nicht wiederholt, und bei Widersprüchen gilt die `CLAUDE.md`.
+
+## 2026-12-29: docs: Programmierregeln in den Hauptordner verschieben
+
+**Was:** `programmierregeln.md` liegt jetzt im Hauptordner neben der `CLAUDE.md` statt in `docs/`. Die Verweise in beiden Dateien sind angepasst, die Regeln selbst bleiben gleich.
+
+**Warum so:** Der Projektinhaber möchte die Regeln im allgemeinen Bereich haben. Dort liegen sie direkt neben der `CLAUDE.md`, die sie einbindet.

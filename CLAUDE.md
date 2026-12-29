@@ -33,7 +33,7 @@ Start, Prüfbefehle und Zugänge stehen in `docs/entwicklung.md`.
 
 Für jede Änderung am Code gelten die Regeln aus dieser Datei, Claude Code lädt sie automatisch mit:
 
-@docs/programmierregeln.md
+@programmierregeln.md
 
 ## Dokumentation bei jedem Commit
 
