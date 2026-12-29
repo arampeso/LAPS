@@ -2,6 +2,7 @@ import { type ChangeEvent, useState } from 'react'
 import {
   approvePost,
   deletePost,
+  MAX_POST_LENGTH,
   type Post,
   publishPost,
   updatePost,
@@ -11,8 +12,6 @@ import {
 import { formatMoment, fromField, toField } from '../dates.ts'
 import { prepareImage } from '../image.ts'
 
-// The same limit as in the backend.
-const MAX_LENGTH = 2200
 const STATES = {
   draft: 'Entwurf',
   approved: 'Freigegeben',
@@ -91,7 +90,7 @@ export function PostCard({ post, onChanged }: Props) {
         <textarea
           aria-label="Text des Beitrags"
           rows={6}
-          maxLength={MAX_LENGTH}
+          maxLength={MAX_POST_LENGTH}
           value={text}
           disabled={pending !== ''}
           onChange={(event) => setText(event.target.value)}

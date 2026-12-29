@@ -10,6 +10,8 @@ const auth = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
   signOut: vi.fn(),
 }))
+// jsdom cannot draw images.
+vi.mock('./image.ts', () => ({ prepareImage: async (file: File) => file }))
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth }) }))
 
 const PROFILE = { name: 'Mia Muster', company_name: 'Musterfirma' }
@@ -289,6 +291,70 @@ test('publishes a draft with the text on the page', async () => {
   expect(await within(first).findByText('Veröffentlicht')).toBeTruthy()
   expect(question).toHaveBeenCalledOnce()
   expect(sentBody('POST')).toEqual({ text: 'Hallo Welt' })
+})
+
+test('publishes a post written by a person', async () => {
+  URL.createObjectURL = () => 'blob:bild'
+  const requests: string[] = []
+  let refusal = ''
+  vi.mocked(fetch).mockImplementation(
+    respond(
+      (path, init) => {
+        if (init?.method && init.method !== 'GET') requests.push(`${init.method} ${path}`)
+        if (path === '/api/connections') {
+          return Response.json([{ id: 'page', account_name: 'muster' }])
+        }
+        if (path === '/api/agents/nova/drafts') return Response.json('post', { status: 201 })
+        if (path === '/api/posts/post/image') return Response.json({})
+        if (path === '/api/posts/post/publish') {
+          return refusal
+            ? Response.json({ detail: refusal }, { status: 422 })
+            : new Response(null, { status: 204 })
+        }
+      },
+      [NOVA],
+    ),
+  )
+  renderApp('/team/nova/beitraege')
+  async function writePost() {
+    await userEvent.click(await screen.findByRole('button', { name: 'Neuer Beitrag' }))
+    await screen.findByText('muster')
+    await userEvent.type(screen.getByLabelText('Text'), 'Hallo')
+    const publish = screen.getByRole<HTMLButtonElement>('button', { name: 'Veröffentlichen' })
+    expect(publish.disabled).toBe(true)
+    const file = new File(['x'], 'bild.png', { type: 'image/png' })
+    await userEvent.upload(screen.getByLabelText('Bild hinzufügen'), file)
+    await userEvent.click(publish)
+  }
+  await writePost()
+  // Nothing is sent before the answer, and going back keeps the text.
+  expect(requests).toEqual([])
+  await userEvent.click(screen.getByRole('button', { name: 'Zurück' }))
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Text').value).toBe('Hallo')
+  await userEvent.click(screen.getByRole('button', { name: 'Veröffentlichen' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Ja, veröffentlichen' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  const steps = [
+    'POST /api/agents/nova/drafts',
+    'PUT /api/posts/post/image',
+    'POST /api/posts/post/publish',
+  ]
+  expect(requests).toEqual(steps)
+  expect(sentBody('POST')).toEqual({ connection_id: 'page', text: 'Hallo' })
+
+  // The draft exists by then, so a second try must not start from the dialog.
+  refusal = 'Instagram lehnt ab.'
+  await writePost()
+  await userEvent.click(screen.getByRole('button', { name: 'Ja, veröffentlichen' }))
+  expect((await screen.findByRole('alert')).textContent).toBe(refusal)
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  requests.length = 0
+  await userEvent.click(screen.getByRole('button', { name: 'Neuer Beitrag' }))
+  await userEvent.type(await screen.findByLabelText('Text'), 'Später')
+  await userEvent.click(screen.getByRole('button', { name: 'Als Entwurf speichern' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(requests).toEqual(steps.slice(0, 1))
 })
 
 test('leads to the login of Instagram', async () => {

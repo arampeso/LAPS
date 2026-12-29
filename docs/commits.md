@@ -247,3 +247,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Der Kalender ist in jedem Monat gleich hoch und zeigt immer sechs Wochen. An vollen Tagen erscheinen so viele Einträge, wie in das Kästchen passen, der Rest steht hinter „+ weitere“. Die Scrollbar am Seitenrand ist in der ganzen App ausgeblendet. Auf dem Handy steht der Monatsname in einer eigenen Zeile.
 
 **Warum so:** Bisher hing die Höhe von der Zahl der Wochen und der Termine ab. Beim Blättern wurde die Seite deshalb länger oder kürzer, die Knöpfe sprangen, und die Scrollbar kam und ging. Eine feste Höhe behebt die Ursache. Den Projektinhaber störte die Scrollbar auch selbst. Scrollen mit Mausrad, Trackpad und Tastatur geht weiter, nur am Balken ziehen lässt sich nicht mehr. Auf dem Handy verschob die Länge des Monatsnamens die Knöpfe.
+
+## 2026-12-29: feat(beitraege): Beiträge ohne KI schreiben und veröffentlichen
+
+**Was:** Unter „Beiträge“ gibt es bei jedem KI-Mitarbeiter den Knopf „Neuer Beitrag“. Man fügt ein Bild hinzu, schreibt den Text selbst und veröffentlicht nach einer Rückfrage sofort auf Instagram oder speichert einen Entwurf. Neu ist dafür `POST /api/agents/{id}/drafts`. Die Datenbank bleibt gleich.
+
+**Warum so:** Der Projektinhaber möchte auch ohne KI posten und so die Anbindung an Instagram kostenlos testen. Bisher konnte nur die KI einen Entwurf anlegen. Bild hochladen und Veröffentlichen gab es schon und werden wiederverwendet. Der Schalter „Darf Beiträge für Instagram schreiben“ gilt nur für die KI, deshalb geht der Knopf auch, wenn er aus ist. Klappt das Hochladen oder Veröffentlichen nicht, bleibt der Beitrag in der Liste und die Seite nennt den Grund. Offen: Test mit einem echten Konto.
