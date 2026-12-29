@@ -1,6 +1,6 @@
 # Programmierregeln
 
-Diese Regeln gelten für jede Änderung am Code. Sie ergänzen die [CLAUDE.md](../CLAUDE.md): Dort stehen Projekt, Tech-Stack, Zusammenarbeit und Dokumentation. Widersprechen sich beide, gilt die CLAUDE.md.
+Diese Regeln gelten für jede Änderung am Code. Sie ergänzen die [CLAUDE.md](CLAUDE.md): Dort stehen Projekt, Tech-Stack, Zusammenarbeit und Dokumentation. Widersprechen sich beide, gilt die CLAUDE.md.
 
 ## Vor dem Programmieren
 
