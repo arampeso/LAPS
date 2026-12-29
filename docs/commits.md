@@ -253,3 +253,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Unter „Beiträge“ gibt es bei jedem KI-Mitarbeiter den Knopf „Neuer Beitrag“. Man fügt ein Bild hinzu, schreibt den Text selbst und veröffentlicht nach einer Rückfrage sofort auf Instagram oder speichert einen Entwurf. Neu ist dafür `POST /api/agents/{id}/drafts`. Die Datenbank bleibt gleich.
 
 **Warum so:** Der Projektinhaber möchte auch ohne KI posten und so die Anbindung an Instagram kostenlos testen. Bisher konnte nur die KI einen Entwurf anlegen. Bild hochladen und Veröffentlichen gab es schon und werden wiederverwendet. Der Schalter „Darf Beiträge für Instagram schreiben“ gilt nur für die KI, deshalb geht der Knopf auch, wenn er aus ist. Klappt das Hochladen oder Veröffentlichen nicht, bleibt der Beitrag in der Liste und die Seite nennt den Grund. Offen: Test mit einem echten Konto.
+
+## 2026-12-29: docs: Programmierregeln anlegen
+
+**Was:** Neu ist `docs/programmierregeln.md` mit Regeln für das Programmieren, die Sicherheit und das Fertigmelden. Die Datei verweist auf die `CLAUDE.md`, und die `CLAUDE.md` bindet sie ein. Am Code der App ändert sich nichts.
+
+**Warum so:** Der Projektinhaber möchte feste Regeln, nach denen Claude Code programmiert. Eine eigene Datei hält die `CLAUDE.md` kurz. Eingebunden ist sie mit `@docs/programmierregeln.md`, weil Claude Code nur so die Regeln bei jedem Start von selbst liest. Was schon in der `CLAUDE.md` steht, wird nicht wiederholt, und bei Widersprüchen gilt die `CLAUDE.md`.

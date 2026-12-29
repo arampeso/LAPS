@@ -29,6 +29,12 @@ Start, Prüfbefehle und Zugänge stehen in `docs/entwicklung.md`.
 - Das Repository ist öffentlich: Keine Schlüssel, Passwörter oder privaten Daten einchecken.
 - Was Firmen selbst einrichten, gehört auf die Webseite, nicht ins Backend oder zu Vercel.
 
+## Programmierregeln
+
+Für jede Änderung am Code gelten die Regeln aus dieser Datei, Claude Code lädt sie automatisch mit:
+
+@docs/programmierregeln.md
+
 ## Dokumentation bei jedem Commit
 
 Vor jedem Commit einen Eintrag in `docs/commits.md` ergänzen und im selben Commit mit einchecken:
