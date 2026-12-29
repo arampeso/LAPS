@@ -87,7 +87,7 @@ Fragen, Verlauf und gefundene Textstellen gehen an den eingestellten Anbieter. L
 
 ### Instagram
 
-Jede Firma verbindet ihre Instagram-Konten einmal unter **Einstellungen**. Welche KI-Mitarbeiter dafür schreiben, legt bei jedem unter **Anpassen** der Schalter **Darf Beiträge für Instagram schreiben** fest (`writes_posts` in `agents`), am Anfang ist er aus. Im Chat schreibt ein KI-Mitarbeiter auf Wunsch Beiträge und legt sie unter **Beiträge** als Entwurf ab. Wird er gelöscht, bleibt das Konto verbunden. Ein Mensch fügt ein Bild hinzu und gibt sie frei. Nötig ist ein professionelles Konto (Business oder Creator), aber keine Facebook-Seite.
+Jede Firma verbindet ihre Instagram-Konten einmal unter **Einstellungen**. Welche KI-Mitarbeiter dafür schreiben, legt bei jedem unter **Anpassen** der Schalter **Darf Beiträge für Instagram schreiben** fest (`writes_posts` in `agents`), am Anfang ist er aus. Im Chat schreibt ein KI-Mitarbeiter auf Wunsch Beiträge und legt sie unter **Beiträge** als Entwurf ab. Wird er gelöscht, bleibt das Konto verbunden. Ein Mensch fügt ein Bild hinzu und gibt sie frei. Ohne KI geht es dort über **Neuer Beitrag**: Bild und Text selbst eingeben, dann sofort veröffentlichen oder als Entwurf speichern. Nötig ist ein professionelles Konto (Business oder Creator), aber keine Facebook-Seite.
 
 Verbunden wird mit dem Knopf **Mit Instagram verbinden**: Der Benutzer meldet sich auf einer Seite von Meta mit Instagram oder Facebook an („Instagram API with Unified Login“), wählt sein Business-Portfolio und sein Konto und kommt nach `/einstellungen/instagram` zurück. LAPS tauscht den mitgeschickten Code gegen einen Zugangsschlüssel. Das Passwort sieht nur Meta.
 

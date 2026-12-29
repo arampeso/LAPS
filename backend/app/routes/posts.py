@@ -1,4 +1,4 @@
-"""The posts an agent has written."""
+"""The posts of an agent, written by the agent or by a person."""
 
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
@@ -16,6 +16,7 @@ from app.routes.fields import text
 from app.social.posts import (
     IMAGE_LINK_SECONDS,
     MAX_TEXT_LENGTH,
+    Connection,
     create_draft,
     publish_due_posts,
     publish_post,
@@ -61,6 +62,11 @@ class Approval(PostUpdate):
     scheduled_at: AwareDatetime
 
 
+class NewPost(BaseModel):
+    connection_id: UUID
+    text: Annotated[str, text(MAX_TEXT_LENGTH, min_length=1)]
+
+
 class PlannedPost(BaseModel):
     connection_id: UUID
     title: Annotated[str, text(200, min_length=1)]
@@ -73,6 +79,13 @@ def check_future(moment: datetime) -> None:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Wähle einen Zeitpunkt in der Zukunft."
         )
+
+
+def find_account(token: str, connection_id: UUID) -> Connection:
+    for account in read_connections(token):
+        if account.id == connection_id:
+            return account
+    raise HTTPException(status.HTTP_404_NOT_FOUND, "Diese Verbindung gibt es nicht mehr.")
 
 
 def with_images(token: str, rows: list[dict[str, Any]]) -> list[PostResponse]:
@@ -142,16 +155,20 @@ def plan_post(agent_id: UUID, post: PlannedPost, token: Token) -> None:
             status.HTTP_403_FORBIDDEN,
             f"{agent.name} darf keine Beiträge schreiben. Das lässt sich unter „Anpassen“ ändern.",
         )
-    accounts = {account.id: account for account in read_connections(token)}
-    if post.connection_id not in accounts:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Diese Verbindung gibt es nicht mehr.")
+    account = find_account(token, post.connection_id)
     model = create_model()
     try:
         written = write_post(model, token, agent, post.title, post.notes)
     except AgentError as error:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(error)) from error
-    account = accounts[post.connection_id]
     create_draft(token, agent_id, account, written, post.title, post.scheduled_at)
+
+
+@router.post("/api/agents/{agent_id}/drafts", status_code=status.HTTP_201_CREATED)
+def create_post(agent_id: UUID, post: NewPost, token: Token) -> UUID:
+    """A person writes the draft, so neither a model nor the right to write posts is needed."""
+    agent = find_agent(token, agent_id)
+    return create_draft(token, agent.id, find_account(token, post.connection_id), post.text)
 
 
 @router.post("/api/posts/publish-due", status_code=status.HTTP_204_NO_CONTENT)

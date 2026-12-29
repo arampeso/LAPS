@@ -1020,11 +1020,20 @@ h2 {
   border-radius: 12px;
 }
 
-.post img {
+.agent-form .file-button {
+  justify-self: start;
+}
+
+.post img,
+.agent-form img {
   max-width: 100%;
   max-height: 360px;
   border: 1px solid var(--line);
   border-radius: 8px;
+}
+
+.agent-form img {
+  max-height: 260px;
 }
 
 .post textarea {

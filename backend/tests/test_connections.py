@@ -403,6 +403,20 @@ def test_an_agent_writes_a_planned_post(monkeypatch: pytest.MonkeyPatch) -> None
     assert "Anpassen" in refusal.json()["detail"]
 
 
+def test_a_person_writes_a_draft_without_a_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    services = use(monkeypatch, Services())
+    services.writes_posts = False
+    path = f"/api/agents/{AGENT_ID}/drafts"
+    draft = {"connection_id": AGENT_ID, "text": "Hallo"}
+    response = client.post(path, json=draft)
+    assert (response.status_code, response.json()) == (201, POST_ID)
+    assert services.created["text"] == "Hallo"
+    assert services.created["scheduled_at"] is None
+    assert services.meta == []
+    assert client.post(path, json={**draft, "connection_id": POST_ID}).status_code == 404
+    assert client.post(path, json={**draft, "text": " "}).status_code == 422
+
+
 def test_replaces_an_image(monkeypatch: pytest.MonkeyPatch) -> None:
     services = use(monkeypatch, Services(image="company/old.jpg"))
     response = client.put(f"/api/posts/{POST_ID}/image", files={"file": ("a.jpg", JPEG)})

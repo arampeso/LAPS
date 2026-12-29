@@ -262,6 +262,14 @@ export function fetchPlannedPosts(start: Date, end: Date): Promise<Post[]> {
   return request(`/api/posts?start=${start.toISOString()}&end=${end.toISOString()}`)
 }
 
+// The same limit as in the backend.
+export const MAX_POST_LENGTH = 2200
+
+/** Without the AI. Returns the id of the draft. */
+export function createDraft(agentId: string, connectionId: string, text: string): Promise<string> {
+  return request(`/api/agents/${agentId}/drafts`, 'POST', { connection_id: connectionId, text })
+}
+
 export interface PostPlan {
   connection_id: string
   title: string
