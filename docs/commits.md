@@ -265,3 +265,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** `programmierregeln.md` liegt jetzt im Hauptordner neben der `CLAUDE.md` statt in `docs/`. Die Verweise in beiden Dateien sind angepasst, die Regeln selbst bleiben gleich.
 
 **Warum so:** Der Projektinhaber möchte die Regeln im allgemeinen Bereich haben. Dort liegen sie direkt neben der `CLAUDE.md`, die sie einbindet.
+
+## 2026-12-29: docs: Programmierregeln erweitern
+
+**Was:** Die `programmierregeln.md` enthält jetzt auch die 5 goldenen Regeln und Regeln zu Namen, Schreibweise, doppeltem Code, festen Zahlen, Modulen, kleinen Dateien und Tests. Neu ist die Pflicht, jede neue oder geänderte Datei und Funktion in Doxygen-Schreibweise zu beschreiben. Am Code der App ändert sich nichts.
+
+**Warum so:** Der Projektinhaber hat die Regeln vorgegeben. Sie sind mit den vorhandenen zusammengeführt, damit nichts doppelt dasteht. Die Beispiele waren in C++, das Projekt nutzt TypeScript und Python, deshalb zeigen die Regeln die Schreibweise dafür. Bestehender Code wird erst ergänzt, wenn er ohnehin geändert wird, damit kein großer Umbau ohne Nutzen für die App entsteht. Funktionen mit `@tool` sind ausgenommen, weil ihr Docstring an das KI-Modell geht und eine andere Form dessen Verhalten ändern könnte.
