@@ -259,3 +259,33 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Die Einstellungen trennen allgemeine Angaben und Plattformen. Neben Instagram sind sieben weitere Anbindungen mit eigener SQL-Migration vorbereitet. Die Araz-Ansicht zeigt 18 Diagrammvarianten mit Recharts und ermöglicht manuelles Teilen von Text, Bildern und Videos für WhatsApp. Die QR-Übergabe im WLAN gibt es nur lokal.
 
 **Warum so:** Firmen können ihre Zugänge getrennt von der bestehenden Instagram-Veröffentlichung verwalten. Die neuen Anbindungen bleiben bis zur Migration und Einrichtung deaktiviert. Die Testansicht ermöglicht das Ausprobieren mit Beispieldaten. Die Anmeldungen wurden mit simulierten Anbieterantworten geprüft. Tests mit echten Konten und einem Smartphone stehen noch aus.
+
+## 2026-12-29: docs: Programmierregeln anlegen
+
+**Was:** Neu ist `docs/programmierregeln.md` mit Regeln für das Programmieren, die Sicherheit und das Fertigmelden. Die Datei verweist auf die `CLAUDE.md`, und die `CLAUDE.md` bindet sie ein. Am Code der App ändert sich nichts.
+
+**Warum so:** Der Projektinhaber möchte feste Regeln, nach denen Claude Code programmiert. Eine eigene Datei hält die `CLAUDE.md` kurz. Eingebunden ist sie mit `@docs/programmierregeln.md`, weil Claude Code nur so die Regeln bei jedem Start von selbst liest. Was schon in der `CLAUDE.md` steht, wird nicht wiederholt, und bei Widersprüchen gilt die `CLAUDE.md`.
+
+## 2026-12-29: docs: Programmierregeln in den Hauptordner verschieben
+
+**Was:** `programmierregeln.md` liegt jetzt im Hauptordner neben der `CLAUDE.md` statt in `docs/`. Die Verweise in beiden Dateien sind angepasst, die Regeln selbst bleiben gleich.
+
+**Warum so:** Der Projektinhaber möchte die Regeln im allgemeinen Bereich haben. Dort liegen sie direkt neben der `CLAUDE.md`, die sie einbindet.
+
+## 2026-12-29: docs: Programmierregeln erweitern
+
+**Was:** Die `programmierregeln.md` enthält jetzt auch die 5 goldenen Regeln und Regeln zu Namen, Schreibweise, doppeltem Code, festen Zahlen, Modulen, kleinen Dateien und Tests. Neu ist die Pflicht, jede neue oder geänderte Datei und Funktion in Doxygen-Schreibweise zu beschreiben. Am Code der App ändert sich nichts.
+
+**Warum so:** Der Projektinhaber hat die Regeln vorgegeben. Sie sind mit den vorhandenen zusammengeführt, damit nichts doppelt dasteht. Die Beispiele waren in C++, das Projekt nutzt TypeScript und Python, deshalb zeigen die Regeln die Schreibweise dafür. Bestehender Code wird erst ergänzt, wenn er ohnehin geändert wird, damit kein großer Umbau ohne Nutzen für die App entsteht. Funktionen mit `@tool` sind ausgenommen, weil ihr Docstring an das KI-Modell geht und eine andere Form dessen Verhalten ändern könnte.
+
+## 2026-12-29: docs: Neuen Code auf Deutsch schreiben
+
+**Was:** Die `programmierregeln.md` verlangt in neuem Code deutsche Namen und Kommentare, auch in Doxygen-Schreibweise. Die Beispiele sind angepasst. Am Code der App ändert sich nichts.
+
+**Warum so:** Der Projektinhaber möchte alles auf Deutsch lesen. Umlaute in Namen werden umschrieben, damit es mit Werkzeugen und Dateinamen keine Probleme gibt. Schlüsselwörter und Namen aus Bibliotheken lassen sich nicht übersetzen. Vorhandene Namen bleiben vorerst englisch, denn ein Umbenennen betrifft auch Datenbank und Schnittstellen und braucht eine eigene Entscheidung. Bis dahin stehen englische und deutsche Namen nebeneinander.
+
+## 2026-12-30: merge: Gemeinsame Programmierregeln aus main übernehmen
+
+**Was:** Die gemeinsamen Programmierregeln, der Verweis in CLAUDE.md und die Einträge beider Entwicklungsstände wurden zusammengeführt.
+
+**Warum so:** Damit gelten für die weitere Arbeit auf diesem Branch dieselben Regeln wie auf main. Die bisherige Vorgabe zur Paketstruktur bleibt erhalten.

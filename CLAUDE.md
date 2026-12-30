@@ -30,6 +30,12 @@ Start, Prüfbefehle und Zugänge stehen in `docs/entwicklung.md`.
 - Was Firmen selbst einrichten, gehört auf die Webseite, nicht ins Backend oder zu Vercel.
 - Neue Frontend-Bausteine möglichst zusammen mit ihren Abhängigkeiten jeweils in einem eigenen Ordner unter `frontend/node_modules/` installieren. Wenn npm diese Aufteilung nicht unterstützt, die von npm erstellte Struktur beibehalten.
 
+## Programmierregeln
+
+Für jede Änderung am Code gelten die Regeln aus dieser Datei, Claude Code lädt sie automatisch mit:
+
+@programmierregeln.md
+
 ## Dokumentation bei jedem Commit
 
 Vor jedem Commit einen Eintrag in `docs/commits.md` ergänzen und im selben Commit mit einchecken:
