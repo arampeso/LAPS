@@ -301,3 +301,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Die Einstellungen bieten eine Modellauswahl und Verbindungstests für KI-Anbieter und Plattformkonten. In der Araz-Ansicht lassen sich Bilder in ein WebM-Video umwandeln. Hinzu kommen Tests, die vorbereitete Datenbankmigration für KI-Zugänge, das Entwicklungshandbuch mit Bildern, die Codex-Regeln und die Bausteinübersicht.
 
 **Warum so:** Firmen können Zugänge testen, bevor sie den Chat umstellen. Die Speicherung bleibt bis zur Einrichtung gesperrt. Der gemeinsame Videobaustein lässt sich später für KI-Mitarbeiter nutzen. Ein Einrichtungsskript hält die plattformspezifischen FFmpeg-Programmdateien aus Git heraus.
+
+## 2026-12-30: feat: Bausteinkatalog und wiederverwendbare Testansichten ergänzen
+
+**Was:** Die Araz-Ansicht erklärt 114 Anforderungen aus 13 Bereichen und 26 weitere Einträge. Der Katalog verlinkt Tests, nennt mögliche KI-Aufgaben und macht offene Kosten- und Lizenzfragen sichtbar. Neu sind Grafikeditor, Ablaufplan, deutsche Texterkennung, Tabellen, QR-Codes, Bildzuschnitt, Markdown, Dashboard-Kacheln und sortierbare Listen. Die Bausteinübersicht und die mitgelieferten Lizenztexte wurden ergänzt.
+
+**Warum so:** Die Bausteine lassen sich getrennt von den Beispieldaten wiederverwenden. Vorhandene Lösungen haben Vorrang vor doppelten Paketen. Die Texterkennung verarbeitet Bilder direkt im Browser mit lokal ausgelieferten Sprachdaten. Die Testansichten führen keine automatischen KI-Aufträge aus.

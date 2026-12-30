@@ -669,6 +669,170 @@ h2 {
   color: var(--ink);
 }
 
+.kachelraster .grid-stack-item-content {
+  display: grid;
+  align-content: center;
+  padding: clamp(8px, 2vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--page);
+  cursor: grab;
+}
+.kachelraster .grid-stack-item:first-child .grid-stack-item-content {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.kachelraster strong { font-size: 32px; }
+.sortierliste { padding: 0; margin: 0; }
+.sortierliste li {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+.sortierliste .ziehpunkt { padding: 4px 10px; cursor: grab; touch-action: none; font-size: 25px; }
+.sortierliste .button { padding: 0 14px; }
+.sortierliste .sortable-ghost { background: var(--side); }
+
+.katalog, .testhinweis { width: 100%; max-width: 1050px; }
+.katalog { display: grid; gap: 14px; }
+.katalog > p, .katalog .actions span { color: var(--muted); }
+.katalog .actions { align-items: center; }
+.katalogfilter {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+.katalogfilter label { display: grid; gap: 6px; font-weight: 600; }
+.katalogfilter :is(input, select) {
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  padding: 10px;
+}
+.katalog h3 { margin: 20px 0 10px; }
+.katalogzeile { background: var(--bg); border-bottom: 1px solid var(--line); }
+.testhinweis { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.katalogzeile summary, .testhinweis summary { cursor: pointer; padding: 14px; font-weight: 600; }
+.katalogzeile summary {
+  display: grid;
+  grid-template-columns: 1fr 130px 125px 18px;
+  align-items: center;
+  gap: 8px;
+}
+.katalogzeile summary::after { content: '+'; font-size: 20px; }
+.katalogzeile[open] summary::after { content: '−'; }
+.katalogzeile small { width: fit-content; padding: 3px 8px; border-radius: 6px; background: var(--side); }
+.katalogzeile [data-gruppe="kosten"] { color: var(--error); }
+.katalogzeile [data-gruppe="offen"] { color: var(--on-accent); background: var(--accent); }
+.bausteinangaben { padding: 0 16px 16px; max-width: 850px; }
+.bausteinangaben dl { margin-top: 12px; display: grid; grid-template-columns: 180px 1fr; gap: 8px; }
+.bausteinangaben dt { color: var(--muted); }
+.katalogzeile .button { display: inline-flex; align-items: center; text-decoration: none; margin: 0 16px 16px; }
+@media (max-width: 720px) {
+  .katalogzeile summary { grid-template-columns: auto 1fr 18px; }
+  .katalogzeile summary span { grid-column: 1 / 3; }
+  .katalogzeile summary::after { grid-area: 1 / 3; }
+  .bausteinangaben dl { grid-template-columns: 1fr; gap: 3px; }
+  .bausteinangaben dt { margin-top: 8px; }
+}
+
+.bausteintest {
+  display: grid;
+  gap: 16px;
+  max-width: 1000px;
+  padding: clamp(14px, 3vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+}
+
+.bausteintest > p { color: var(--muted); }
+.bausteintest .actions { align-items: center; }
+.bausteintest img { max-width: 100%; max-height: 480px; object-fit: contain; }
+.bausteintest label { display: grid; gap: 6px; }
+.bausteintest input, .bausteintest textarea, .bausteintest select {
+  max-width: 100%;
+  font: inherit;
+  color: inherit;
+  padding: 10px;
+  background: var(--bg);
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+}
+.bausteintest textarea { width: 100%; resize: vertical; }
+.bausteintest .button { display: inline-flex; align-items: center; text-decoration: none; }
+.testspalten { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px; align-items: start; }
+.markdown-vorschau { padding: 18px; border-radius: 10px; background: var(--page); overflow: auto; }
+.markdown-vorschau > * + * { margin-top: 12px; }
+.markdown-vorschau pre { white-space: pre-wrap; }
+.tabellenrahmen { overflow-x: auto; }
+.datentabelle, .markdown-vorschau table { width: 100%; border-collapse: collapse; }
+.bausteintest :is(th, td) { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--line); }
+.datentabelle th button { background: transparent; color: inherit; border: 0; font: inherit; cursor: pointer; }
+.ablaufplan, .zuschnitt { position: relative; height: clamp(320px, 52vh, 550px); border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.zuschnitt { background: #101418; }
+
+.grafikeditor {
+  display: grid;
+  grid-template-columns: minmax(0, 540px) minmax(280px, 360px);
+  gap: 28px;
+  align-items: start;
+}
+
+.grafikeditor > div {
+  display: grid;
+  gap: 14px;
+}
+
+.grafikeditor p, .grafikeditor small { color: var(--muted); }
+.grafikeditor .button { padding: 6px 12px; }
+.zeichenflaeche { aspect-ratio: 1; touch-action: none; }
+
+/* Konva rechnet die Zeigerposition auf die feste Größe der Vorlage zurück. */
+.zeichenflaeche .konvajs-content, .zeichenflaeche canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.grafikwerkzeuge {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 20px;
+  border-radius: 14px;
+}
+
+.grafikwerkzeuge label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.grafikwerkzeuge textarea, .grafikwerkzeuge select, .grafikwerkzeuge input {
+  font: inherit;
+  max-width: 100%;
+}
+
+.grafikwerkzeuge textarea, .grafikwerkzeuge select {
+  width: 100%;
+  padding: 10px;
+  background: var(--bg);
+  color: inherit;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+}
+
+@media (max-width: 960px) {
+  .grafikeditor { grid-template-columns: minmax(0, 540px); }
+}
+
 .video-test {
   display: grid;
   gap: 16px;

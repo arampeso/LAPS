@@ -1,4 +1,8 @@
+/** @file vite.config.ts
+ * @brief Konfiguriert Vorschau, lokale Texterkennung und den Build von LAPS.
+ */
 import react from '@vitejs/plugin-react'
+import { texterkennung } from './dev/texterkennung.ts'
 import { defineConfig } from 'vitest/config'
 import { phoneTransfer } from './dev/phoneTransfer.ts'
 
@@ -20,7 +24,7 @@ const contentPolicy = {
 }
 
 export default defineConfig({
-  plugins: [react(), contentPolicy, phoneTransfer()],
+  plugins: [react(), contentPolicy, phoneTransfer(), texterkennung()],
   server: { proxy: { '/api': 'http://localhost:8000' } },
   test: { environment: 'jsdom' },
 })

@@ -180,6 +180,60 @@ test('zeigt Dauer und Bildgrenze unter Araz FFmpeg', async () => {
   expect(screen.queryByLabelText('Kanalname oder Kanal-ID')).toBeNull()
 })
 
+/** @brief Prüft Vorlage, Textbearbeitung, Ebenen und Export mit einer simulierten Zeichenfläche. */
+test('bearbeitet einen Beitrag im Grafikeditor', async () => {
+  const stift = new Proxy({
+    measureText: () => ({ width: 40 }),
+    getImageData: () => ({ data: new Uint8ClampedArray(400).map((_, i) => i % 4 === 3 ? 255 : 40) }),
+  }, {
+    get(ziel, name) { return Reflect.get(ziel, name) ?? (() => undefined) },
+  })
+  const kontext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
+    .mockReturnValue(stift as unknown as CanvasRenderingContext2D)
+  const bild = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,AA==')
+  const speichern = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  try {
+    renderApp('/araz/grafikeditor')
+    const feld = await screen.findByLabelText('Text bearbeiten', {}, { timeout: 4000 })
+    fireEvent.change(feld, { target: { value: 'Sommerfest' } })
+    expect(screen.getByRole('option', { name: /Sommerfest/ })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Kreis' }))
+    const ebenen = screen.getByLabelText('Ebene auswählen') as HTMLSelectElement
+    expect(ebenen.selectedOptions[0].textContent).toContain('7 · Kreis')
+    await userEvent.click(screen.getByRole('button', { name: 'Zurück' }))
+    expect(ebenen.selectedOptions[0].textContent).toContain('6 · Kreis')
+    await userEvent.click(screen.getByRole('button', { name: 'Löschen' }))
+    expect(ebenen.options.length).toBe(7)
+    await userEvent.click(screen.getByRole('button', { name: 'PNG speichern' }))
+    expect(speichern).toHaveBeenCalledOnce()
+    expect(bild.mock.calls.at(-1)?.[0]).toBe('image/png')
+  } finally {
+    cleanup()
+    speichern.mockRestore()
+    bild.mockRestore()
+    kontext.mockRestore()
+  }
+})
+
+/** @brief Prüft Suche, Regelprüfung und Wechsel vom Katalog zur passenden Testansicht. */
+test('findet Bausteine und öffnet die Hilfe zum QR-Test', async () => {
+  renderApp('/araz/bausteine')
+  const suche = await screen.findByPlaceholderText('z. B. Rechnung', {}, { timeout: 5000 })
+  expect(screen.getByText('140 von 140 Einträgen')).toBeTruthy()
+  await userEvent.selectOptions(screen.getByLabelText('Regelprüfung'), 'kosten')
+  expect(screen.getByText(/Stripe – Zahlungsabwicklung/)).toBeTruthy()
+  expect(screen.queryByText(/^\d+\. Konva.js$/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Filter löschen' }))
+  await userEvent.selectOptions(screen.getByLabelText('Stand oder Bedarf'), 'Testbar')
+  expect(screen.getByText('12 von 140 Einträgen')).toBeTruthy()
+  await userEvent.type(suche, 'QRCode')
+  await userEvent.click(screen.getByText(/^\d+\. QRCode$/))
+  await userEvent.click(screen.getByRole('link', { name: 'Test öffnen' }))
+  expect(await screen.findByRole('heading', { name: 'QR-Code erstellen' })).toBeTruthy()
+  await userEvent.click(screen.getByText(/QRCode · Was macht/))
+  expect(screen.getByText(/Die Grafik wird direkt im Browser/)).toBeTruthy()
+})
+
 test('switches chart types and example years on the Araz page', async () => {
   renderApp()
   await userEvent.click(await screen.findByRole('link', { name: 'Araz-Ansicht' }))

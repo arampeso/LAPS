@@ -1,8 +1,9 @@
 /** @file ArazPage.tsx
- * @brief Testbereich für Diagramme, WhatsApp und Videos.
+ * @brief Testbereich für die wiederverwendbaren Bausteine von LAPS.
  */
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { VideoTest } from '../components/VideoTest.tsx'
+import BausteinKatalog, { Testhinweis } from '../testsichten/BausteinKatalog.tsx'
 import { Navigate, NavLink, useParams } from 'react-router'
 import { WhatsAppSettings } from '../components/WhatsAppSettings.tsx'
 import { WhatsAppStatus } from '../components/WhatsAppStatus.tsx'
@@ -11,6 +12,18 @@ import {
   PolarAngleAxis, PolarGrid, Radar, RadarChart, RadialBar, RadialBarChart,
   ResponsiveContainer, Tooltip, Treemap, XAxis, YAxis,
 } from 'recharts'
+
+const Grafikeditor = lazy(() => import('../components/Grafikeditor.tsx'))
+const tests = [
+  { pfad: 'kacheln', titel: 'Kacheln', Ansicht: lazy(() => import('../testsichten/KachelTest.tsx')) },
+  { pfad: 'sortieren', titel: 'Sortieren', Ansicht: lazy(() => import('../testsichten/SortierTest.tsx')) },
+  { pfad: 'ablaeufe', titel: 'Abläufe', Ansicht: lazy(() => import('../testsichten/AblaufTest.tsx')) },
+  { pfad: 'texterkennung', titel: 'Texterkennung', Ansicht: lazy(() => import('../testsichten/TextTest.tsx')) },
+  { pfad: 'tabellen', titel: 'Tabellen', Ansicht: lazy(() => import('../testsichten/TabellenTest.tsx')) },
+  { pfad: 'qr-code', titel: 'QR-Code', Ansicht: lazy(() => import('../testsichten/QrTest.tsx')) },
+  { pfad: 'bildzuschnitt', titel: 'Bildzuschnitt', Ansicht: lazy(() => import('../testsichten/ZuschnittTest.tsx')) },
+  { pfad: 'markdown', titel: 'Markdown', Ansicht: lazy(() => import('../testsichten/MarkdownTest.tsx')) },
+]
 
 const types = {
   Linie: 'M2 19 9 10l5 4 8-10',
@@ -51,7 +64,8 @@ const pipeline = {
 export function ArazPage() {
   const { tab } = useParams()
   const [includeText, setIncludeText] = useState(() => localStorage.getItem('whatsapp.includeText') !== 'no')
-  if (tab && tab !== 'whatsapp' && tab !== 'ffmpeg') return <Navigate to="/araz" replace />
+  const test = tests.find(eintrag => eintrag.pfad === tab)
+  if (tab && !test && !['bausteine', 'whatsapp', 'ffmpeg', 'grafikeditor'].includes(tab)) return <Navigate to="/araz" replace />
   return (
     <>
       <header>
@@ -63,10 +77,27 @@ export function ArazPage() {
         </p>
       </header>
       <nav className="tabs" aria-label="Araz-Ansichten">
+        <NavLink to="/araz/bausteine">Bausteine</NavLink>
         <NavLink to="/araz" end>Diagramme</NavLink>
         <NavLink to="/araz/whatsapp">WhatsApp</NavLink>
         <NavLink to="/araz/ffmpeg">FFmpeg</NavLink>
+        <NavLink to="/araz/grafikeditor">Grafikeditor</NavLink>
+        {tests.map(eintrag => <NavLink key={eintrag.pfad} to={'/araz/' + eintrag.pfad}>{eintrag.titel}</NavLink>)}
       </nav>
+      {tab === 'bausteine' && <BausteinKatalog />}
+      <Testhinweis key={tab ?? 'diagramme'} tab={tab ?? 'diagramme'} />
+      {test && (
+        <Suspense fallback={<p>Test wird geladen …</p>}>
+          <section className="bausteintest">
+            <test.Ansicht />
+          </section>
+        </Suspense>
+      )}
+      {tab === 'grafikeditor' && (
+        <Suspense fallback={<p>Grafikeditor wird geladen …</p>}>
+          <Grafikeditor />
+        </Suspense>
+      )}
       {tab === 'ffmpeg' && <VideoTest />}
       <div hidden={!!tab}><Charts /></div>
       <div hidden={tab !== 'whatsapp'} className="whatsapp">

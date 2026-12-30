@@ -23,11 +23,26 @@
 | 17 | FastAPI | Anfragen der Webseite auf dem Server bearbeiten | 0.168.4 | MIT | Ja |
 | 18 | Font Awesome Free | Logos der Plattformen anzeigen | 6.7.2 | CC BY 4.0 | Ja, Markenrechte beachten |
 | 19 | [FFmpeg](https://ffmpeg.org/legal.html) | Aus Bildern ein WebM-Video erstellen | N-131092-gd54a7f7220 | [LGPL 3 oder neuer](https://opensource.org/license/lgpl-3-0) | Ja, als separates Serverprogramm |
+| 20 | [Konva.js](https://konvajs.org/) | Bilder, Logos, Text und Formen zu Beiträgen gestalten | 10.14.0 | [MIT](frontend/public/konva-LICENSE.txt) | Ja |
+| 21 | [React Flow](https://reactflow.dev/) | Arbeitsabläufe zeichnen und Schritte verbinden | 12.10.0 | MIT | Ja |
+| 22 | [Tesseract.js](https://github.com/naptha/tesseract.js) | Deutschen Text auf Bildern erkennen | 7.0.0 | Apache-2.0 | Ja |
+| 23 | [TanStack Table](https://tanstack.com/table/) | Tabellen durchsuchen, sortieren und durchblättern | 8.21.3 | MIT | Ja |
+| 24 | [QRCode](https://github.com/soldair/node-qrcode) | QR-Codes für Texte und Links erstellen | 1.5.4 | MIT | Ja |
+| 25 | [React Easy Crop](https://github.com/ValentinH/react-easy-crop) | Fotos drehen und für Beiträge zuschneiden | 6.3.0 | MIT | Ja |
+| 26 | [Markdown-it](https://github.com/markdown-it/markdown-it) | Texte mit Überschriften, Listen und Tabellen anzeigen | 15.3.0 | MIT | Ja |
+| 27 | [GridStack](https://github.com/gridstack/gridstack.js) | Kacheln im Dashboard verschieben und vergrößern | 14.2.0 | MIT | Ja |
+| 28 | [SortableJS](https://github.com/SortableJS/Sortable) | Aufgabenlisten durch Ziehen umsortieren | 1.15.7 | MIT | Ja |
 
 **„Ja“** bedeutet, dass die Lizenz den Einsatz im verkauften LAPS ohne Lizenzgebühr erlaubt, wenn wir die Bedingungen einhalten. Online-Dienste wie Supabase und KI-Anbieter können separat Geld kosten. Die Prüfung aller Hilfspakete für den Verkauf steht noch aus.
 
 <details>
 <summary>Welche Bedingungen gelten beim Verkauf?</summary>
+
+- GridStack und SortableJS wurden am 30.12.2026 für die Testansichten „Kacheln“ und „Sortieren“ geprüft. Beide Pakete sind ohne kostenpflichtige Dienste nutzbar und haben keine zusätzlichen Pflichtpakete zur Laufzeit. Die MIT-Hinweise stehen in der [Lizenzsammlung](frontend/public/bausteine-LIZENZEN.txt).
+
+- Die Bausteine 21 bis 26 wurden am 30.12.2026 für den Einsatz im Browser geprüft. Die verwendeten Funktionen benötigen keinen Bezahldienst. Die [Lizenztexte und Urheberhinweise](frontend/public/bausteine-LIZENZEN.txt) mit ausliefern. Für die Texterkennung nutzt LAPS das [deutsche Sprachmodell](https://github.com/tesseract-ocr/tessdata_fast) lokal im Browser.
+
+- Konva.js wurde am 30.12.2026 für den Grafikeditor im Browser geprüft. Die [Lizenz des Projekts](https://github.com/konvajs/konva/blob/master/LICENSE) erlaubt den gewerblichen Einsatz ohne Gebühr. LAPS liefert den Lizenztext mit Urheberhinweisen aus. Der Editor benötigt keine kostenpflichtigen Zusatzpakete oder externen Dienste.
 
 - FFmpeg läuft als eigenes Programm im Backend. Der Browser erhält nur das Video. Der [geprüfte Build](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-12-29-12-42) wird nicht mit dem Quellcode ausgeliefert. Vor Weitergabe der Programmdatei an Kunden die Lizenztexte, die Bereitstellung des passenden Quellcodes und die Rechte an den verwendeten Videoformaten prüfen.
 
