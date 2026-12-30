@@ -167,6 +167,8 @@ h2 {
 .company-form textarea,
 .agent-form input,
 .agent-form textarea,
+.ki-auswahl select,
+.ki-auswahl input,
 .agent-form select {
   width: 100%;
   min-height: 48px;
@@ -514,6 +516,11 @@ h2 {
   display: contents;
 }
 
+.plattform-titel h3 {
+  margin: 0;
+  font-size: inherit;
+}
+
 .plattform-titel {
   display: flex;
   align-items: center;
@@ -661,6 +668,90 @@ h2 {
   border-color: var(--accent);
   color: var(--ink);
 }
+
+.video-test {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.video-test input, .video-test select {
+  max-width: 100%;
+  display: block;
+  margin-top: 8px;
+  font: inherit;
+}
+
+.video-test video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  background: black;
+}
+
+.video-test li { overflow-wrap: anywhere; }
+
+.ki-auswahl {
+  max-width: 760px;
+}
+
+.ki-auswahl p {
+  color: var(--muted);
+  margin: 8px 0 16px;
+}
+
+.ki-auswahl details {
+  border-bottom: 1px solid var(--line);
+  padding: 18px 0;
+}
+
+.ki-auswahl summary {
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.ki-auswahl summary::after {
+  content: '+';
+  margin-left: auto;
+  font-size: 22px;
+}
+
+.ki-auswahl details[open] summary::after {
+  content: '−';
+}
+
+.ki-auswahl small {
+  display: block;
+  color: var(--muted);
+}
+
+.ki-symbol {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  color: white;
+  font-weight: 800;
+  background: #166657;
+}
+
+.ki-symbol.mistral { background: #b6490d; }
+.ki-symbol.gemini { background: #4457bc; }
+.ki-symbol.claude { background: #98452f; }
+
+.ki-auswahl label {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0;
+}
+
+.ki-auswahl [role='alert'] { color: var(--error); }
 
 .chat {
   flex: 1;

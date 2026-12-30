@@ -1,4 +1,6 @@
-"""Account linking only. These credentials never enter the Instagram publishing queue."""
+"""@file platforms.py
+@brief Konten verbinden und prüfen, ohne Beiträge zu veröffentlichen.
+"""
 
 import re
 from dataclasses import dataclass
@@ -113,6 +115,12 @@ def _field(data: dict[str, Any], key: str) -> str:
 
 
 def exchange(platform: str, code: str) -> list[Account]:
+    """@brief Tauscht den Anmeldecode gegen Kontozugänge.
+    @param platform Anbieter
+    @param code Anmeldecode
+    @return Freigegebene Konten
+    @throws HTTPException Bei abgelehnter Anmeldung
+    """
     provider = providers()[platform]
     credentials = _request(
         "POST",
@@ -138,6 +146,26 @@ def exchange(platform: str, code: str) -> list[Account]:
         )
     except (TypeError, ValueError, OverflowError):
         raise HTTPException(422, "Ungültige Gültigkeitsdauer vom Anbieter.") from None
+
+    return konten_lesen(platform, access, refresh, expires)
+
+
+def konten_lesen(
+    platform: str,
+    access: SecretStr,
+    refresh: SecretStr | None = None,
+    expires: datetime | None = None,
+    seitenzugang: bool = False,
+) -> list[Account]:
+    """@brief Liest Konten bei Anmeldung und Verbindungstest.
+    @param platform Anbieter
+    @param access Zugangsschlüssel
+    @param refresh Optionaler Schlüssel zur Erneuerung
+    @param expires Ablaufzeit
+    @param seitenzugang Bei Facebook liegt nach der Anmeldung ein Seitenschlüssel vor.
+    @return Vom Anbieter bestätigte Konten
+    @throws HTTPException Bei fehlendem Zugriff
+    """
 
     def get(url: str) -> dict[str, Any]:
         return _request(
@@ -167,6 +195,10 @@ def exchange(platform: str, code: str) -> list[Account]:
             )
             for row in data.get("items", [])
         ]
+    if platform != "facebook":
+        raise HTTPException(400, "Unbekannte Plattform.")
+    if seitenzugang:
+        return [account(get("https://graph.facebook.com/v27.0/me?fields=id,name"), "id", "name")]
     pages = get(
         "https://graph.facebook.com/v27.0/me/accounts?fields=id,name,access_token&limit=100"
     )

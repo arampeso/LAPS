@@ -1,3 +1,7 @@
+"""@file main.py
+@brief Registriert die LAPS-Schnittstellen.
+"""
+
 from fastapi import FastAPI
 
 from app.routes import (
@@ -8,9 +12,11 @@ from app.routes import (
     connections,
     documents,
     events,
+    ki,
     platforms,
     posts,
     topics,
+    video,
 )
 
 # The interactive API docs stay off, because the app is reachable from the internet.
@@ -23,9 +29,11 @@ for module in (
     documents,
     chat,
     connections,
+    ki,
     platforms,
     posts,
     events,
     topics,
+    video,
 ):
     app.include_router(module.router)

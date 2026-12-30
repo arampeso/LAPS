@@ -3,6 +3,8 @@
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { Connections } from './Connections.tsx'
+import { PlattformKonto } from './PlattformKonto.tsx'
 import { PlattformHilfe } from './PlattformHilfe.tsx'
 import { type Platform, PlatformLogo } from './PlatformLogo.tsx'
 import {
@@ -98,8 +100,9 @@ export function PlatformAccounts() {
 
   return (
     <section className="platform-accounts">
-      <h2>Weitere Plattformen</h2>
+      <h2>Plattformen</h2>
       <p>Die Verbindung gilt für die ganze Firma. Beiträge lassen sich bisher nur über Instagram automatisch veröffentlichen.</p>
+      <Connections />
       {error && (
         <div>
           <p role="alert">{error}</p>
@@ -111,6 +114,8 @@ export function PlatformAccounts() {
         const name = names[platform]
         const available = data.available.includes(platform)
         const accounts = data.accounts.filter(account => account.platform === platform)
+        const abbrechen = platform === 'telegram' && telegram
+        const beschriftung = accounts.length ? 'Weiteres Konto verbinden' : 'Verbinden'
         return (
           <article key={platform}>
             <header>
@@ -118,7 +123,7 @@ export function PlatformAccounts() {
                 <PlatformLogo platform={platform} />
                 <div>
                   <div className="plattform-titel">
-                    <strong>{name}</strong>
+                    <h3>{name}</h3>
                     {hilfeknopf(platform, name)}
                   </div>
                   {!available && <small id={platform + '-setup'}>Noch nicht eingerichtet</small>}
@@ -127,11 +132,11 @@ export function PlatformAccounts() {
               <button
                 className="button platform-connect"
                 disabled={!available || busy}
-                aria-label={platform === 'telegram' && telegram ? 'Abbrechen' : 'Mit ' + name + ' verbinden'}
+                aria-label={abbrechen ? 'Abbrechen' : accounts.length ? beschriftung + ' · ' + name : 'Mit ' + name + ' verbinden'}
                 aria-describedby={available ? undefined : platform + '-setup'}
                 onClick={() => void connect(platform)}
               >
-                {platform === 'telegram' && telegram ? 'Abbrechen' : 'Verbinden'}
+                {abbrechen ? 'Abbrechen' : beschriftung}
               </button>
             </header>
             <p id={platform + '-hilfe'} hidden={hilfe !== platform}>{beschreibungen[platform]}</p>
@@ -150,19 +155,14 @@ export function PlatformAccounts() {
               </form>
             )}
             {accounts.map(account => (
-              <div key={account.id} className="account-row">
-                <span>{account.account_name} · {account.expires_at && Date.parse(account.expires_at) <= Date.now()
-                  ? 'Zugang abgelaufen' : 'In LAPS hinterlegt'}</span>
-                <button className="button quiet" disabled={busy}
-                  aria-label={account.account_name + ' trennen'}
-                  onClick={() => {
+              <PlattformKonto key={account.id} plattform={platform} kennung={account.id}
+                name={account.account_name} gesperrt={busy}
+                abgelaufen={!!account.expires_at && Date.parse(account.expires_at) <= Date.now()}
+                trennen={() => {
                     if (window.confirm(`„${account.account_name}“ für die ganze Firma aus LAPS entfernen? Die Berechtigung beim Anbieter bleibt bestehen.`)) {
                       void run(() => disconnectPlatform(account.id))
                     }
-                  }}>
-                  Trennen
-                </button>
-              </div>
+                }} />
             ))}
           </article>
         )
@@ -171,10 +171,12 @@ export function PlatformAccounts() {
         <header>
           <div className="platform-name">
             <PlatformLogo platform="whatsapp" />
-            <strong>WhatsApp-Status (manuell)</strong>
-            {hilfeknopf('whatsapp', 'WhatsApp-Status')}
+            <div className="plattform-titel">
+              <h3>WhatsApp-Status (manuell)</h3>
+              {hilfeknopf('whatsapp', 'WhatsApp-Status')}
+            </div>
           </div>
-          <Link to="/araz/whatsapp">Status vorbereiten</Link>
+          <Link className="button quiet platform-connect" to="/araz/whatsapp">Status vorbereiten</Link>
         </header>
         <p id="whatsapp-hilfe" hidden={hilfe !== 'whatsapp'}>
           Bereite Text, Bild oder Video in LAPS vor. Öffne den Beitrag auf deinem Handy und

@@ -1,4 +1,40 @@
+/** @file api.ts
+ * @brief Angemeldete Anfragen an das LAPS-Backend.
+ */
 import { createClient } from '@supabase/supabase-js'
+
+export interface KiAnbieter {
+  id: string
+  name: string
+  modelle: string[]
+  verbunden: string | null
+}
+
+export interface KiAuswahl {
+  aktiv: boolean
+  standard: string
+  anbieter: KiAnbieter[]
+}
+
+export type KiAktion = 'testen' | 'verbinden' | 'trennen' | 'standard'
+
+/** @brief Lädt Modelle ohne Schlüssel. @return Firmenauswahl @throws Error Bei Ladefehlern */
+export function ladeKi() {
+  return request<KiAuswahl>('/api/ki')
+}
+
+/**
+ * @brief Sendet den Schlüssel nur bei Test und Verbindung.
+ * @param aktion Gewünschter Vorgang
+ * @param anbieter Kennung oder leer für den LAPS-Standard
+ * @param modell Modellkennung
+ * @param schluessel Neuer API-Schlüssel
+ * @return Abschluss der Anfrage
+ * @throws Error Bei fehlgeschlagener Anfrage
+ */
+export function aendereKi(aktion: KiAktion, anbieter: string, modell?: string, schluessel?: string) {
+  return request<void>('/api/ki', 'POST', { aktion, anbieter, modell, schluessel })
+}
 
 export interface CurrentUser {
   name: string
@@ -160,6 +196,27 @@ async function readDetail(response: Response): Promise<string | undefined> {
   return typeof body?.detail === 'string' ? body.detail : undefined
 }
 
+/**
+ * @brief Überträgt die Bildpunkte an den gemeinsamen Videobaustein.
+ * @param bilder Vorbereitete Bildfolge
+ * @param sekunden Dauer pro Bild
+ * @return WebM-Video
+ * @throws Error Bei abgelaufener Anmeldung oder fehlgeschlagener Erstellung
+ */
+export async function erstelleVideo(bilder: Blob, sekunden: number): Promise<Blob> {
+  const { data } = await supabase.auth.getSession()
+  if (!data.session) throw new Error(LOGGED_OUT)
+  const antwort = await fetch('/api/video?sekunden=' + sekunden, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + data.session.access_token },
+    body: bilder,
+  }).catch(() => { throw new Error(UNREACHABLE) })
+  if (antwort.status === 401) throw new Error(LOGGED_OUT)
+  if (!antwort.ok) throw new Error(await readDetail(antwort) ?? 'Video konnte nicht erstellt werden.')
+  if (antwort.headers.get('Content-Type') !== 'video/webm') throw new Error(UNREACHABLE)
+  return antwort.blob()
+}
+
 async function request<T>(path: string, method = 'GET', body?: object): Promise<T> {
   const { data } = await supabase.auth.getSession()
   if (!data.session) throw new Error(LOGGED_OUT)
@@ -238,6 +295,16 @@ export function deleteDocument(id: string): Promise<void> {
 export interface Platforms {
   available: string[]
   accounts: { id: string; platform: string; account_name: string; expires_at: string | null }[]
+}
+
+/** @brief Prüft ein gespeichertes Konto beim Anbieter.
+ * @param plattform Anbieterkennung
+ * @param kennung Interne Kontokennung
+ * @return Abschluss des Tests
+ * @throws Error Bei nicht bestätigtem Zugriff
+ */
+export function pruefePlattform(plattform: string, kennung: string) {
+  return request<void>(`/api/platforms/${plattform}/${kennung}/test`, 'POST')
 }
 
 export function fetchPlatforms(): Promise<Platforms> {

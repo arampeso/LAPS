@@ -295,3 +295,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Bei allen neun Plattformen öffnet und schließt ein Fragezeichen die passende Erklärung. Ein Test prüft das Verhalten für jede Plattform.
 
 **Warum so:** Die Übersicht bleibt kompakt. Wer ein Konto einrichten möchte, kann die Voraussetzungen direkt neben dem Plattformnamen nachlesen.
+
+## 2026-12-30: feat: KI-Anbindungen, Plattformtests und FFmpeg-Videotest ergänzen
+
+**Was:** Die Einstellungen bieten eine Modellauswahl und Verbindungstests für KI-Anbieter und Plattformkonten. In der Araz-Ansicht lassen sich Bilder in ein WebM-Video umwandeln. Hinzu kommen Tests, die vorbereitete Datenbankmigration für KI-Zugänge, das Entwicklungshandbuch mit Bildern, die Codex-Regeln und die Bausteinübersicht.
+
+**Warum so:** Firmen können Zugänge testen, bevor sie den Chat umstellen. Die Speicherung bleibt bis zur Einrichtung gesperrt. Der gemeinsame Videobaustein lässt sich später für KI-Mitarbeiter nutzen. Ein Einrichtungsskript hält die plattformspezifischen FFmpeg-Programmdateien aus Git heraus.

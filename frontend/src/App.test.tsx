@@ -54,6 +54,65 @@ function renderApp(path = '/') {
   )
 }
 
+/** @brief Prüft den Gemini-Test ohne Zugriff auf den gespeicherten Schlüssel. */
+test('testet Gemini unter KI-Anbindungen mit einem eigenen Testschlüssel', async () => {
+  const modell = 'gemini-3.1-flash-lite'
+  vi.stubGlobal('fetch', vi.fn(respond((pfad, anfrage) => {
+    if (pfad !== '/api/ki') return
+    if (anfrage?.method === 'POST') return new Response(null, { status: 204 })
+    return Response.json({ aktiv: true, standard: '', anbieter: [
+      { id: 'gemini', name: 'Google Gemini', modelle: ['anderes', modell], verbunden: null },
+    ] })
+  })))
+  renderApp('/einstellungen/ki')
+  await userEvent.click(await screen.findByText('Google Gemini'))
+  expect(screen.queryByText('Gemini mit Gratis-Kontingent testen')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Verbinden' })).toBeTruthy()
+  await userEvent.selectOptions(screen.getByLabelText('Modell'), modell)
+  const knopf = await screen.findByRole('button', { name: 'Testen' })
+  expect(knopf.hasAttribute('disabled')).toBe(true)
+  expect(screen.queryByText('Trennen')).toBeNull()
+  await userEvent.type(screen.getByLabelText('API-Schlüssel'), 'probe')
+  await userEvent.click(knopf)
+  expect(sentBody('POST')).toEqual({ aktion: 'testen', anbieter: 'gemini', modell, schluessel: 'probe' })
+  expect(await screen.findByText(/Test erfolgreich/)).toBeTruthy()
+})
+
+/** @brief Prüft den Weg vom Schlüsseltest bis zur Trennung ohne externe Anfragen. */
+test('verwaltet KI-Anbindungen für den Chat', async () => {
+  const dienst = { id: 'openai', name: 'OpenAI', modelle: ['eins', 'zwei'], verbunden: '' }
+  const daten = { aktiv: true, standard: '', anbieter: [dienst] }
+  vi.stubGlobal('confirm', () => true)
+  vi.stubGlobal('fetch', vi.fn(respond((pfad, anfrage) => {
+    if (pfad !== '/api/ki') return
+    if (anfrage?.method === 'GET') return Response.json(daten)
+    const auftrag = JSON.parse(String(anfrage?.body))
+    if (auftrag.aktion === 'verbinden') dienst.verbunden = auftrag.modell
+    if (auftrag.aktion === 'standard') daten.standard = auftrag.anbieter
+    if (auftrag.aktion === 'trennen') {
+      dienst.verbunden = ''
+      daten.standard = ''
+    }
+    return new Response(null, { status: 204 })
+  })))
+  renderApp('/einstellungen')
+  await userEvent.click(await screen.findByRole('link', { name: 'KI-Anbindungen' }))
+  await userEvent.click(await screen.findByText('OpenAI'))
+  const feld = screen.getByLabelText('API-Schlüssel') as HTMLInputElement
+  expect(feld.type).toBe('password')
+  await userEvent.type(feld, 'beispiel')
+  await userEvent.selectOptions(screen.getByLabelText('Modell'), 'zwei')
+  await userEvent.click(screen.getByText('Testen'))
+  expect(sentBody('POST')).toEqual({ aktion: 'testen', anbieter: 'openai', modell: 'zwei', schluessel: 'beispiel' })
+  expect(dienst.verbunden).toBe('')
+  await userEvent.click(screen.getByText('Verbinden'))
+  await userEvent.click(await screen.findByText('Als Chat-Standard nutzen'))
+  expect(feld.value).toBe('')
+  expect(await screen.findByText('Chat-Standard · OpenAI · zwei')).toBeTruthy()
+  await userEvent.click(screen.getByText('Trennen'))
+  expect(await screen.findByText('Nicht verbunden')).toBeTruthy()
+})
+
 async function submitLogin() {
   await userEvent.type(await screen.findByLabelText('E-Mail-Adresse'), 'mia@example.com')
   await userEvent.type(screen.getByLabelText('Passwort'), 'geheim')
@@ -102,6 +161,23 @@ test.each([
   await submitLogin()
   expect((await screen.findByRole('alert')).textContent).toContain(message)
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Anmelden' }).disabled).toBe(false)
+})
+
+/** @brief Prüft die Videoauswahl und begrenzt die Anzahl der Testbilder. */
+test('zeigt Dauer und Bildgrenze unter Araz FFmpeg', async () => {
+  renderApp('/araz/ffmpeg')
+  const feld = await screen.findByLabelText('Bilder auswählen', {}, { timeout: 4000 })
+  const knopf = screen.getByRole<HTMLButtonElement>('button', { name: 'Video erstellen' })
+  expect(knopf.disabled).toBe(true)
+  const bilder = Array.from({ length: 5 }, (_, nummer) => new File(['bild'], nummer + '.png', { type: 'image/png' }))
+  await userEvent.upload(feld, bilder)
+  expect(screen.getByRole('alert').textContent).toContain('höchstens vier')
+  expect(knopf.disabled).toBe(true)
+  await userEvent.upload(feld, bilder.slice(0, 2))
+  await userEvent.selectOptions(screen.getByLabelText('Sekunden pro Bild'), '3')
+  expect(screen.getByText(/640 × 360 Pixel · ohne Ton · 6 s/)).toBeTruthy()
+  expect(knopf.disabled).toBe(false)
+  expect(screen.queryByLabelText('Kanalname oder Kanal-ID')).toBeNull()
 })
 
 test('switches chart types and example years on the Araz page', async () => {
@@ -483,15 +559,32 @@ test('öffnet und schließt die Hilfetexte aller Plattformen', async () => {
   }
 })
 
+/** @brief Prüft die einheitliche Darstellung bereits verbundener Konten. */
+test('zeigt Instagram einmal und bietet weitere Konten an', async () => {
+  vi.mocked(fetch).mockImplementation(respond(pfad => {
+    if (pfad === '/api/connections') return Response.json([{ id: 'ig', account_name: 'Beispiel' }])
+    if (pfad === '/api/platforms/instagram/ig/test') return new Response(null, { status: 204 })
+  }))
+  renderApp('/einstellungen/plattformen')
+  expect(await screen.findByText('Beispiel · In LAPS hinterlegt')).toBeTruthy()
+  expect(screen.getAllByText('Instagram')).toHaveLength(1)
+  expect(screen.getByRole('button', { name: 'Weiteres Konto verbinden · Instagram' })).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Beispiel testen' }))
+  expect(await screen.findByText('Test erfolgreich. Konto erreichbar.')).toBeTruthy()
+  expect(fetch).toHaveBeenCalledWith('/api/platforms/instagram/ig/test', expect.objectContaining({ method: 'POST' }))
+  expect(screen.getByRole('button', { name: 'Beispiel trennen' })).toBeTruthy()
+})
+
 test('shows missing configuration and keeps WhatsApp manual', async () => {
   renderApp('/einstellungen/plattformen')
   expect(await screen.findAllByText('Noch nicht eingerichtet')).toHaveLength(7)
+  expect(screen.queryByText('Testen')).toBeNull()
   const buttons = screen.getAllByRole<HTMLButtonElement>('button', { name: /^Mit .* verbinden$/ })
   expect(buttons).toHaveLength(8)
   expect(buttons.filter(button => button.disabled)).toHaveLength(7)
   expect(screen.getAllByRole('button', { name: /verbinden$/ }).filter(
     button => button.textContent === 'Verbinden',
-  )).toHaveLength(7)
+  )).toHaveLength(8)
   expect(screen.getByRole('link', { name: 'Status vorbereiten' }).getAttribute('href')).toBe('/araz/whatsapp')
   expect(screen.queryByRole('checkbox')).toBeNull()
 })
@@ -522,7 +615,7 @@ test('disconnects an account only after confirmation', async () => {
 test('accepts a matching platform login and returns to settings', async () => {
   sessionStorage.setItem('platform-login:linkedin', 'session')
   renderApp('/einstellungen/plattformen/linkedin?state=session&code=abc')
-  expect(await screen.findByText('Weitere Plattformen')).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Plattformen' })).toBeTruthy()
   expect(sentBody('POST')).toEqual({ code: 'abc', state: 'session' })
   expect(sessionStorage.getItem('platform-login:linkedin')).toBeNull()
 })

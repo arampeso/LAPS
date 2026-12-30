@@ -1,4 +1,8 @@
+/** @file ArazPage.tsx
+ * @brief Testbereich für Diagramme, WhatsApp und Videos.
+ */
 import { useState } from 'react'
+import { VideoTest } from '../components/VideoTest.tsx'
 import { Navigate, NavLink, useParams } from 'react-router'
 import { WhatsAppSettings } from '../components/WhatsAppSettings.tsx'
 import { WhatsAppStatus } from '../components/WhatsAppStatus.tsx'
@@ -43,11 +47,11 @@ const pipeline = {
   values: [[480, 302, 196, 128, 62], [620, 425, 280, 164, 87]],
 }
 
-// Diese Seite dient nur während der Entwicklung dazu, Funktionen und Bausteine zu testen.
+/** @brief Zeigt die Testbereiche während der Entwicklung. @return Gewählte Ansicht */
 export function ArazPage() {
   const { tab } = useParams()
   const [includeText, setIncludeText] = useState(() => localStorage.getItem('whatsapp.includeText') !== 'no')
-  if (tab && tab !== 'whatsapp') return <Navigate to="/araz" replace />
+  if (tab && tab !== 'whatsapp' && tab !== 'ffmpeg') return <Navigate to="/araz" replace />
   return (
     <>
       <header>
@@ -61,9 +65,11 @@ export function ArazPage() {
       <nav className="tabs" aria-label="Araz-Ansichten">
         <NavLink to="/araz" end>Diagramme</NavLink>
         <NavLink to="/araz/whatsapp">WhatsApp</NavLink>
+        <NavLink to="/araz/ffmpeg">FFmpeg</NavLink>
       </nav>
+      {tab === 'ffmpeg' && <VideoTest />}
       <div hidden={!!tab}><Charts /></div>
-      <div hidden={!tab} className="whatsapp">
+      <div hidden={tab !== 'whatsapp'} className="whatsapp">
         <WhatsAppSettings includeText={includeText} onChange={value => {
           setIncludeText(value)
           localStorage.setItem('whatsapp.includeText', value ? 'yes' : 'no')

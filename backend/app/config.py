@@ -1,8 +1,13 @@
+"""@file config.py
+@brief Servereinstellungen für LAPS.
+"""
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    ki_anbindungen_aktiv: bool = False
     # backend/.env is for local development only and never part of the repository.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

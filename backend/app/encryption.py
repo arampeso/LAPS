@@ -1,4 +1,6 @@
-"""Encrypts secrets of companies before they reach the database."""
+"""@file encryption.py
+@brief Verschlüsselt Firmenzugänge vor dem Speichern.
+"""
 
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import HTTPException, status
@@ -12,6 +14,10 @@ class DecryptionError(Exception):
 
 
 def _cipher() -> Fernet:
+    """@brief Prüft den Serverschlüssel.
+    @return Verschlüsselung für Firmenzugänge
+    @throws HTTPException Bei fehlendem oder ungültigem Schlüssel
+    """
     key = settings.settings_encryption_key.get_secret_value().strip()
     try:
         return Fernet(key)
@@ -24,7 +30,7 @@ def _cipher() -> Fernet:
         )
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            f"Auf dem Server {problem}, deshalb ist Instagram noch nicht nutzbar.",
+            f"Auf dem Server {problem}. Firmenzugänge sind deshalb nicht nutzbar.",
         ) from None
 
 

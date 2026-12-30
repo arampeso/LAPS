@@ -35,6 +35,19 @@ npm run dev
 
 Die Seite läuft dann unter <http://localhost:5173> und nutzt die Daten aus LAPS2.
 
+## FFmpeg im Projekt einrichten
+
+Unter **Araz-Ansicht → FFmpeg** erstellt LAPS aus einem bis vier Bildern ein stummes WebM-Video mit 640 × 360 Pixeln. Die Dauer beträgt je Bild eine bis fünf Sekunden. Nur das Backend braucht FFmpeg. Die Nutzer der Webseite müssen nichts installieren.
+
+Nach Freigabe einmal pro Backend im Ordner `backend` ausführen und danach das Backend starten oder neu starten.
+
+- Linux oder Windows mit x86-64 und vorhandener Python-Projektumgebung nutzen `uv run --no-sync python ffmpeg_einrichten.py`.
+- Für die Linux-Version unter Windows mit vorhandenem WSL gilt `uv run --no-sync python ffmpeg_einrichten.py --wsl`.
+
+Das Skript prüft die SHA-256-Summe des festgelegten Archivs und legt nur das Programm in `backend/.ffmpeg/` ab. Es verändert weder den Systemsuchpfad noch die Installation anderer Projekte. Git ignoriert diesen Ordner. Falls das versionierte Archiv nicht mehr angeboten wird, erst eine neue Version einschließlich Lizenz und Prüfsumme prüfen.
+
+Die gemeinsame Funktion `app.video.video_erstellen` verarbeitet Bildpunkte im Arbeitsspeicher. Die angemeldete Webansicht verwendet `POST /api/video?sekunden=2`. KI-Mitarbeiter erhalten dadurch noch keinen automatischen Zugriff. Vor einer Online-Veröffentlichung die Einrichtung im Server-Build sowie Größen- und Laufzeitgrenzen prüfen. Ein Git-Push allein richtet FFmpeg dort nicht ein.
+
 ## KI-Mitarbeiter einrichten
 
 KI-Mitarbeiter legt jede Firma selbst unter **Unternehmen** an, neuer Code ist dafür nicht nötig. Jeder hat Name, Aufgabe, Anweisungen, Chat und eigenes Wissen, gespeichert in der Tabelle `agents`. Nova ist der erste Eintrag. Alle nutzen denselben Agenten in `backend/app/ai/agent.py`, gebaut mit LangChain, das intern LangGraph nutzt. Die Grundregeln stehen dort fest, die Anweisungen einer Firma kommen dazu.
@@ -52,9 +65,9 @@ Auf dem eigenen Rechner steht er in `backend/.env` (`SETTINGS_ENCRYPTION_KEY=...
 
 ### Modell
 
-Alle KI-Mitarbeiter aller Firmen nutzen Mistral Small 4 über einen zentralen API-Key. Die Firmen müssen nichts einrichten. Das Backend liest dafür:
+Standardmäßig nutzen die KI-Mitarbeiter Mistral Small 4 über einen zentralen API-Key. Die Firmen müssen nichts einrichten. Das Backend liest dafür:
 
-- `LLM_API_KEY`: geheimer Schlüssel von Mistral. Ohne ihn antworten die KI-Mitarbeiter nicht. Es darf derselbe sein wie `EMBEDDING_API_KEY`.
+- `LLM_API_KEY`: geheimer Schlüssel für das zentrale Modell. Es darf derselbe sein wie `EMBEDDING_API_KEY`.
 - `LLM_BASE_URL` und `LLM_MODEL`: nur für ein anderes Modell nötig. Standard ist `mistral-small-2603` über den EU-Zugang `https://api.eu.mistral.ai/v1`. Er kostet 10 % mehr, aber nur dort sichert Mistral die Verarbeitung in der EU zu. Keine Vorschau-Modelle eintragen, denn mit deren Eingaben darf Mistral trainieren.
 
 Der Schlüssel steht wie `SETTINGS_ENCRYPTION_KEY` in `backend/.env` und in Vercel. Bei Mistral das Training ausschalten und ein Ausgabenlimit setzen, denn die App begrenzt die Nutzung pro Firma noch nicht.
@@ -161,6 +174,16 @@ where users.email = 'adresse@example.com' and companies.name = 'Firmenname';
 ## Datenbank ändern
 
 Jede Änderung kommt als neue Datei nach `supabase/migrations/` und wird unter demselben Namen in LAPS2 ausgeführt. Neue Tabellen brauchen immer Row Level Security.
+
+## Optionale KI-Anbindungen
+
+Unter **Einstellungen → KI-Anbindungen** können angemeldete Nutzer einen eigenen Schlüssel für Mistral, OpenAI, Google Gemini oder Anthropic Claude testen. Testen und Speichern kosten je eine kurze Modellanfrage ohne Firmendaten. Im Chat erhält der ausgewählte Anbieter auch Verlauf, passende Wissensinhalte und Werkzeugergebnisse. Vor der Umstellung die Datenverarbeitung beim Anbieter prüfen.
+
+1. Nach Freigabe `supabase/migrations/20261230120000_ki_anbindungen.sql` in LAPS2 ausführen.
+2. Den vorhandenen `SETTINGS_ENCRYPTION_KEY` auf dem Server nutzen. Nicht ersetzen, sonst werden gespeicherte Zugänge unlesbar. Den Schlüssel niemals ins Frontend eintragen.
+3. Im Backend `KI_ANBINDUNGEN_AKTIV=true` setzen und neu starten. Ohne Freischaltung bleibt nur der Test verfügbar.
+
+Alle angemeldeten Firmenmitglieder können die Zugänge ihrer Firma verwalten. Verbinden speichert einen verschlüsselten Schlüssel pro Anbieter. Erst die Wahl als Chat-Standard schaltet die Firma um. Änderungen am aktiven Zugang gelten sofort. Bei Störungen wechselt LAPS nicht selbstständig den Anbieter. Trennen des aktiven Zugangs stellt den LAPS-Standard wieder her. Wissenssuche und Beitragsentwürfe behalten ihre zentrale Konfiguration.
 
 ## Online stellen
 

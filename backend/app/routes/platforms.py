@@ -1,3 +1,7 @@
+"""@file platforms.py
+@brief Verwaltet und prüft Plattformkonten der angemeldeten Firma.
+"""
+
 import json
 from datetime import datetime
 from uuid import UUID
@@ -8,7 +12,7 @@ from pydantic import BaseModel, Field, SecretStr
 from app.config import settings
 from app.encryption import DecryptionError, decrypt, encrypt
 from app.routes.auth import Token
-from app.social import platforms
+from app.social import instagram, platforms
 from app.supabase import get_profile, query_supabase
 
 router = APIRouter(prefix="/api/platforms")
@@ -144,6 +148,61 @@ def finish(platform: str, request: Callback, token: Token) -> None:
     except (TypeError, AttributeError):
         raise HTTPException(422, "Der Anbieter hat ungültige Kontodaten gesendet.") from None
     save(token, expected["company"], platform, accounts)
+
+
+@router.post("/{plattform}/{kennung}/test", status_code=204)
+def verbindung_testen(plattform: str, kennung: UUID, token: Token) -> None:
+    """@brief Prüft den Zugriff auf genau das gespeicherte Konto ohne Schreibzugriff.
+    @param plattform Anbieterkennung
+    @param kennung Interne Kontokennung
+    @param token Sitzung der Firma
+    @throws HTTPException Bei fehlendem Konto, ungültigem Zugang oder Anbieterfehler
+    """
+    ist_instagram = plattform == "instagram"
+    if not ist_instagram and not settings.platform_accounts_enabled:
+        raise HTTPException(503, "Plattformen sind noch nicht eingerichtet.")
+    if plattform not in {"instagram", "telegram", *platforms.providers()}:
+        raise HTTPException(400, "Unbekannte Plattform.")
+    firma = get_profile(token, "company_id")["company_id"]
+    feld = "encrypted_token" if ist_instagram else "encrypted_credentials"
+    zeilen = query_supabase(
+        token,
+        "GET",
+        "connections" if ist_instagram else TABLE,
+        {
+            "select": "account_id," + feld,
+            "id": f"eq.{kennung}",
+            "platform": f"eq.{plattform}",
+            "company_id": f"eq.{firma}",
+        },
+    )
+    if not zeilen:
+        raise HTTPException(404, "Dieses Konto ist nicht mehr verbunden.")
+    konto = zeilen[0]["account_id"]
+    try:
+        zugang = decrypt(zeilen[0][feld])
+        if ist_instagram:
+            gefunden = any(nummer == konto for nummer, _ in instagram.read_accounts(zugang))
+        else:
+            daten = json.loads(zugang.get_secret_value())
+            if (daten["company"], daten["platform"], daten["id"]) != (firma, plattform, konto):
+                raise ValueError
+            schluessel = SecretStr(daten["access"])
+            if plattform == "telegram":
+                gefunden = platforms.telegram(schluessel, konto).id == konto
+            else:
+                konten = platforms.konten_lesen(plattform, schluessel, seitenzugang=True)
+                gefunden = any(eintrag.id == konto for eintrag in konten)
+    except (DecryptionError, ValueError, KeyError, TypeError, AttributeError):
+        raise HTTPException(
+            422, "Kontodaten konnten nicht geprüft werden. Bitte erneut verbinden."
+        ) from None
+    except instagram.InstagramError:
+        raise HTTPException(
+            422, "Instagram ist nicht erreichbar oder hat den Zugriff abgelehnt."
+        ) from None
+    if not gefunden:
+        raise HTTPException(422, "Der Anbieter hat den Zugriff auf dieses Konto nicht bestätigt.")
 
 
 @router.delete("/{account_id}", status_code=204)

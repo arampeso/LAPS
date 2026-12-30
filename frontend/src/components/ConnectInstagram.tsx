@@ -1,8 +1,14 @@
+/** @file ConnectInstagram.tsx
+ * @brief Anmeldeschaltfläche für Instagram.
+ */
 import { useState } from 'react'
 import { startInstagramLogin } from '../api.ts'
 
-/** Leads to the login page of Meta, which returns to InstagramLoginPage. */
-export function ConnectInstagram() {
+/** @brief Startet die Anmeldung bei Meta.
+ * @param props Angabe, ob schon ein Konto verbunden ist
+ * @return Schaltfläche und mögliche Fehlermeldung
+ */
+export function ConnectInstagram({ weiteres = false }: { weiteres?: boolean }) {
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
 
@@ -19,8 +25,9 @@ export function ConnectInstagram() {
 
   return (
     <>
-      <button className="button platform-connect" disabled={pending} onClick={handleClick}>
-        Mit Instagram verbinden
+      <button className="button platform-connect" disabled={pending} onClick={handleClick}
+        aria-label={weiteres ? 'Weiteres Konto verbinden · Instagram' : 'Mit Instagram verbinden'}>
+        {weiteres ? 'Weiteres Konto verbinden' : 'Verbinden'}
       </button>
       {error && <p role="alert">{error}</p>}
     </>

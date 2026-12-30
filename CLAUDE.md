@@ -36,6 +36,10 @@ Für jede Änderung am Code gelten die Regeln aus dieser Datei, Claude Code läd
 
 @programmierregeln.md
 
+Für alle externen Bausteine gelten zusätzlich die verbindlichen Auswahl- und Prüfregeln aus dieser Datei. Vor jeder Auswahl, Integration oder Aktualisierung vollständig lesen und befolgen.
+
+@bausteine.md
+
 ## Dokumentation bei jedem Commit
 
 Vor jedem Commit einen Eintrag in `docs/commits.md` ergänzen und im selben Commit mit einchecken:

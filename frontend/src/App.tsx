@@ -1,3 +1,6 @@
+/** @file App.tsx
+ * @brief Verknüpft die Anmeldung mit den Seiten von LAPS.
+ */
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { type Agent, type CurrentUser, fetchAgents, fetchCurrentUser, logout } from './api.ts'
@@ -17,6 +20,7 @@ const ArazPage = lazy(async () => {
   return { default: ArazPage }
 })
 
+/** @brief Lädt die Sitzung und Seiten. @return LAPS-Oberfläche */
 export function App() {
   // undefined: still loading, null: not logged in
   const [user, setUser] = useState<CurrentUser | null>()
@@ -112,6 +116,10 @@ export function App() {
           element={<SettingsPage user={user} onCompanySaved={loadUser} />}
         />
         <Route path="einstellungen/instagram" element={<InstagramLoginPage />} />
+        <Route
+          path="einstellungen/ki"
+          element={<SettingsPage user={user} onCompanySaved={loadUser} />}
+        />
         <Route path="einstellungen/plattformen/:platform" element={<PlatformLoginPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
