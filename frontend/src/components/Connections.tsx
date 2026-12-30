@@ -1,10 +1,18 @@
+/** @file Connections.tsx
+ * @brief Instagram-Konten der Firma verwalten.
+ */
 import { useCallback, useEffect, useState } from 'react'
 import { type Connection, deleteConnection, fetchConnections } from '../api.ts'
 import { ConnectInstagram } from './ConnectInstagram.tsx'
+import { PlattformHilfe } from './PlattformHilfe.tsx'
 import { PlatformLogo } from './PlatformLogo.tsx'
 
-/** The Instagram accounts of the company. */
+/**
+ * @brief Lädt die Instagram-Konten und bietet Hilfe zur Einrichtung an.
+ * @return Kontoverwaltung, Fehlermeldung oder während des Ladens keine Ausgabe.
+ */
 export function Connections() {
+  const [hilfeOffen, setzeHilfeOffen] = useState(false)
   const [connections, setConnections] = useState<Connection[]>()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -55,8 +63,13 @@ export function Connections() {
 
   return (
     <section className="connections">
-      <h2 className="platform-name"><PlatformLogo platform="instagram" />Instagram</h2>
-      <p>
+      <div className="platform-name">
+        <PlatformLogo platform="instagram" />
+        <h2>Instagram</h2>
+        <PlattformHilfe name="Instagram" ziel="instagram-hilfe" offen={hilfeOffen}
+          umschalten={() => setzeHilfeOffen(!hilfeOffen)} />
+      </div>
+      <p id="instagram-hilfe" hidden={!hilfeOffen}>
         Verbinde ein Konto einmal für die ganze Firma. Welche KI-Mitarbeiter dafür Beiträge
         schreiben, stellst du bei jedem unter „Anpassen“ ein. Es muss ein professionelles Konto
         sein (Business oder Creator). Du meldest dich direkt bei Meta mit deinen Zugangsdaten von

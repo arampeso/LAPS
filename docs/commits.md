@@ -289,3 +289,9 @@ Jeder Commit ergänzt hier unten einen Eintrag. Das Format steht in `CLAUDE.md`.
 **Was:** Die gemeinsamen Programmierregeln, der Verweis in CLAUDE.md und die Einträge beider Entwicklungsstände wurden zusammengeführt.
 
 **Warum so:** Damit gelten für die weitere Arbeit auf diesem Branch dieselben Regeln wie auf main. Die bisherige Vorgabe zur Paketstruktur bleibt erhalten.
+
+## 2026-12-30: feat(plattformen): Hilfetexte über Fragezeichen einblenden
+
+**Was:** Bei allen neun Plattformen öffnet und schließt ein Fragezeichen die passende Erklärung. Ein Test prüft das Verhalten für jede Plattform.
+
+**Warum so:** Die Übersicht bleibt kompakt. Wer ein Konto einrichten möchte, kann die Voraussetzungen direkt neben dem Plattformnamen nachlesen.

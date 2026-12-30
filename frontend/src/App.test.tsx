@@ -1,3 +1,6 @@
+/** @file App.test.tsx
+ * @brief Prüft die Bedienung der LAPS-Oberfläche.
+ */
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
@@ -461,6 +464,23 @@ test('leads to the login of Instagram', async () => {
     redirect_uri: 'https://laps.example/einstellungen/instagram',
   })
   expect(assign).toHaveBeenCalledWith('https://www.facebook.com/v27.0/dialog/oauth?x')
+})
+
+/** @brief Prüft die Hilfe aller neun Plattformen ohne Kontoanmeldung. */
+test('öffnet und schließt die Hilfetexte aller Plattformen', async () => {
+  renderApp('/einstellungen/plattformen')
+  await screen.findByRole('button', { name: 'Hilfe zu Facebook' })
+  await screen.findByRole('button', { name: 'Hilfe zu Instagram' })
+  const knoepfe = screen.getAllByRole('button', { name: /^Hilfe zu / })
+  expect(knoepfe).toHaveLength(9)
+  for (const knopf of knoepfe) {
+    const text = document.getElementById(knopf.getAttribute('aria-controls') ?? '')
+    expect(text?.hidden).toBe(true)
+    await userEvent.click(knopf)
+    expect(text?.hidden).toBe(false)
+    await userEvent.click(knopf)
+    expect(text?.hidden).toBe(true)
+  }
 })
 
 test('shows missing configuration and keeps WhatsApp manual', async () => {

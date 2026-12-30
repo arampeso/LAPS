@@ -1,3 +1,6 @@
+/** @file index.css
+ * @brief Gemeinsame Gestaltung der LAPS-Oberfläche.
+ */
 :root {
   color-scheme: light dark;
   --bg: light-dark(#ffffff, #101418);
@@ -511,6 +514,32 @@ h2 {
   display: contents;
 }
 
+.plattform-titel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.plattform-hilfe {
+  flex: 0 0 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.plattform-hilfe:hover,
+.plattform-hilfe[aria-expanded='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
 .platform-name {
   display: flex;
   align-items: center;
@@ -734,6 +763,7 @@ h2 {
 
 .agent-form p,
 .upload p,
+.platform-accounts article p:not([role]),
 .connections p {
   color: var(--muted);
 }

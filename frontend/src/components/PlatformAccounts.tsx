@@ -1,5 +1,9 @@
+/** @file PlatformAccounts.tsx
+ * @brief Kontoverwaltung und Hilfen für weitere Plattformen.
+ */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { PlattformHilfe } from './PlattformHilfe.tsx'
 import { type Platform, PlatformLogo } from './PlatformLogo.tsx'
 import {
   type Platforms, connectTelegram, disconnectPlatform, fetchPlatforms, startPlatformLogin,
@@ -15,7 +19,39 @@ const names = {
   telegram: 'Telegram',
 } satisfies Record<Exclude<Platform, 'instagram' | 'whatsapp'>, string>
 
+const beschreibungen = {
+  facebook: 'Melde dich bei Facebook mit dem Konto an, mit dem du die Seiten deiner Firma verwaltest. Wähle bei Meta aus, welche Seiten du für LAPS freigibst.',
+  linkedin: 'Du verbindest dein persönliches LinkedIn-Profil. LAPS zeigt deinen Profilnamen an. Eine Unternehmensseite lässt sich hier noch nicht verbinden.',
+  google: 'Melde dich mit dem Google-Konto an, mit dem du die Unternehmensprofile deiner Firma verwaltest. LAPS übernimmt die Profilkonten. Einzelne Standorte kannst du hier noch nicht auswählen.',
+  tiktok: 'Melde dich bei TikTok mit dem Konto deiner Firma an. Nach deiner Freigabe zeigt LAPS den Anzeigenamen des verbundenen Profils an.',
+  youtube: 'Melde dich mit dem Google-Konto an, das deinen YouTube-Kanal verwaltet. LAPS liest den Kanalnamen aus. Die Verbindung erlaubt keine Video-Uploads.',
+  threads: 'Melde dich mit dem Threads-Profil deiner Firma an. Nach deiner Freigabe zeigt LAPS den Benutzernamen des verbundenen Profils an.',
+  telegram: 'Du brauchst einen Telegram-Bot mit dem Recht, in deinem Kanal Beiträge zu veröffentlichen. Gib den Bot-Token und den Kanalnamen oder die Kanal-ID ein. LAPS prüft die Berechtigung vor dem Verbinden.',
+} satisfies Record<keyof typeof names, string>
+
+/**
+ * @brief Zeigt die verfügbaren Kontoverbindungen und die manuelle WhatsApp-Freigabe.
+ * @return Liste der Plattformen mit einzeln aufklappbaren Erklärungen.
+ */
 export function PlatformAccounts() {
+  const [hilfe, setzeHilfe] = useState<Platform | null>(null)
+
+  /**
+   * @brief Öffnet jeweils nur eine Erklärung innerhalb der Liste.
+   * @param plattform Kennung für die Zuordnung zum Hilfetext.
+   * @param name Anzeigename der Plattform.
+   * @return Hilfeknopf für die gewählte Plattform.
+   */
+  function hilfeknopf(plattform: Platform, name: string) {
+    return (
+      <PlattformHilfe
+        name={name}
+        ziel={plattform + '-hilfe'}
+        offen={hilfe === plattform}
+        umschalten={() => setzeHilfe(hilfe === plattform ? null : plattform)}
+      />
+    )
+  }
   const [data, setData] = useState<Platforms>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -81,7 +117,10 @@ export function PlatformAccounts() {
               <div className="platform-name">
                 <PlatformLogo platform={platform} />
                 <div>
-                  <strong>{name}</strong>
+                  <div className="plattform-titel">
+                    <strong>{name}</strong>
+                    {hilfeknopf(platform, name)}
+                  </div>
                   {!available && <small id={platform + '-setup'}>Noch nicht eingerichtet</small>}
                 </div>
               </div>
@@ -95,9 +134,7 @@ export function PlatformAccounts() {
                 {platform === 'telegram' && telegram ? 'Abbrechen' : 'Verbinden'}
               </button>
             </header>
-            {platform === 'facebook' && available && <small>Alle von dir freigegebenen Seiten werden übernommen.</small>}
-            {platform === 'google' && available && <small>Alle zurückgegebenen Profilkonten werden übernommen.</small>}
-            {platform === 'linkedin' && available && <small>Verbindet dein persönliches LinkedIn-Profil.</small>}
+            <p id={platform + '-hilfe'} hidden={hilfe !== platform}>{beschreibungen[platform]}</p>
             {platform === 'telegram' && available && telegram && (
               <form onSubmit={event => {
                 event.preventDefault()
@@ -107,7 +144,6 @@ export function PlatformAccounts() {
                   setTelegram(false)
                 })
               }}>
-                <p>Füge den Bot als Administrator deines Kanals mit dem Recht zum Veröffentlichen hinzu.</p>
                 <label>Bot-Token<input name="bot" type="password" autoComplete="off" required /></label>
                 <label>Kanalname oder Kanal-ID<input name="channel" placeholder="@meinKanal" required /></label>
                 <button className="button" disabled={busy}>Kanal prüfen und verbinden</button>
@@ -133,12 +169,17 @@ export function PlatformAccounts() {
       })}
       <article>
         <header>
-          <strong className="platform-name">
-            <PlatformLogo platform="whatsapp" />WhatsApp-Status (manuell)
-          </strong>
+          <div className="platform-name">
+            <PlatformLogo platform="whatsapp" />
+            <strong>WhatsApp-Status (manuell)</strong>
+            {hilfeknopf('whatsapp', 'WhatsApp-Status')}
+          </div>
           <Link to="/araz/whatsapp">Status vorbereiten</Link>
         </header>
-        <small>Keine Kontoverbindung erforderlich. Du bestätigst jeden Status in WhatsApp.</small>
+        <p id="whatsapp-hilfe" hidden={hilfe !== 'whatsapp'}>
+          Bereite Text, Bild oder Video in LAPS vor. Öffne den Beitrag auf deinem Handy und
+          wähle in WhatsApp „Mein Status“. Du bestätigst jede Veröffentlichung selbst.
+          Dein WhatsApp-Konto musst du dafür nicht mit LAPS verbinden.</p>
       </article>
     </section>
   )
